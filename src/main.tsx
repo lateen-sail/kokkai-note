@@ -14,10 +14,14 @@ const isMockingEnabled =
 
 const enableMocking = async (): Promise<void> => {
   if (!isMockingEnabled) return;
-  const { applyScenario, worker } = await import("@/mocks/browser");
+  const [{ applyScenario, worker }, { handleUnhandledFrame }] =
+    await Promise.all([
+      import("@/mocks/browser"),
+      import("@/mocks/handleUnhandledFrame"),
+    ]);
   applyScenario(new URLSearchParams(location.search).get("mock"));
   await worker.start({
-    onUnhandledFrame: "error",
+    onUnhandledFrame: handleUnhandledFrame,
     // base が /kokkai-note/ のため、ワーカーもその下から読む
     serviceWorker: { url: `${import.meta.env.BASE_URL}mockServiceWorker.js` },
   });
