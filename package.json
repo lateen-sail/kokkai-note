@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "vite",
     "dev:mock": "VITE_API_MOCKING=enabled vite",
-    "build": "pnpm run licenses && tsc -b && vite build",
+    "build": "tsc -b && vite build",
     "start": "vite preview --host 127.0.0.1",
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
@@ -24,7 +24,6 @@
     "size": "size-limit",
     "lighthouse": "pnpm dlx @lhci/cli@0.15.1 autorun",
     "check:api": "tsx scripts/checkApi.ts",
-    "licenses": "generate-license-file --input package.json --output public/THIRD_PARTY_LICENSES.txt --overwrite",
     "prepare": "husky"
   },
   "dependencies": {
@@ -62,7 +61,6 @@
     "eslint-plugin-react-refresh": "^0.5.8",
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "fake-indexeddb": "^6.2.8",
-    "generate-license-file": "^4.2.5",
     "globals": "^17.14.0",
     "husky": "^9.1.7",
     "jsdom": "^31.0.1",
