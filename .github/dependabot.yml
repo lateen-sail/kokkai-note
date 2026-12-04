@@ -4,6 +4,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    assignees:
+      - lateen-sail
     commit-message:
       prefix: build
       include: scope
@@ -21,6 +23,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    assignees:
+      - lateen-sail
     commit-message:
       prefix: ci
       include: scope
