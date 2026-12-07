@@ -5,6 +5,8 @@
 /.agents/
 /.claude/
 /skills-lock.json
+# pnpm approve で依存のスキルを承認した記録。承認は各自のマシンで行う
+/pnpm-workspace.yaml
 
 .env*
 !.env.example
