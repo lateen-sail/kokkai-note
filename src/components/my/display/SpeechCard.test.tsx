@@ -1,0 +1,83 @@
+import { screen, within } from "@testing-library/react";
+import { expect, it } from "vitest";
+
+import { THEMES } from "@/lib/themes";
+import { renderWithProviders } from "@/test/render";
+import type { Speech } from "@/types/kokkai";
+
+import { SpeechCard } from "./SpeechCard";
+
+const theme = THEMES[0];
+if (!theme) throw new Error("テーマの定義がない");
+
+const speech: Speech = {
+  id: "121704024X00320261008_5",
+  meetingId: "121704024X00320261008",
+  house: "衆議院",
+  meetingName: "予算委員会",
+  date: "2026-10-08",
+  order: 5,
+  speaker: "山田花子",
+  faction: "〇〇会派",
+  text: "物価の上昇に賃金が\n追いついていない現状を伺います。",
+  url: "https://kokkai.ndl.go.jp/txt/121704024X00320261008/5",
+};
+
+it("[1901] テーマのタグ、質問・答弁の別、本文、発言者、会派、日付、院、会議名が表示される", async () => {
+  renderWithProviders(
+    <SpeechCard speech={speech} kind="question" theme={theme} />,
+  );
+
+  const card = await screen.findByRole("article");
+  const scope = within(card);
+  expect(scope.getByText(theme.name)).toBeInTheDocument();
+  expect(scope.getByText("質問")).toBeInTheDocument();
+  expect(scope.getByText(speech.speaker)).toBeInTheDocument();
+  expect(scope.getByText("〇〇会派")).toBeInTheDocument();
+  expect(scope.getByText("2026-10-08")).toBeInTheDocument();
+  expect(scope.getByText("衆議院")).toBeInTheDocument();
+  expect(scope.getByText("予算委員会")).toBeInTheDocument();
+});
+
+it("[1901] 答弁の別を表示し、テーマと会派がないときはタグと会派を出さない", async () => {
+  const withoutFaction: Speech = { ...speech, faction: undefined };
+  renderWithProviders(<SpeechCard speech={withoutFaction} kind="answer" />);
+
+  const card = await screen.findByRole("article");
+  expect(within(card).getByText("答弁")).toBeInTheDocument();
+  expect(within(card).queryByText(theme.name)).toBeNull();
+  expect(within(card).queryByText("〇〇会派")).toBeNull();
+});
+
+it("[1902] 本文は原文のまま表示し、一致した語にマーカーを引く", async () => {
+  renderWithProviders(
+    <SpeechCard
+      speech={speech}
+      kind="question"
+      theme={theme}
+      highlightWords={["賃金"]}
+    />,
+  );
+
+  const card = await screen.findByRole("article");
+  const mark = card.querySelector("mark");
+  expect(mark).toHaveTextContent("賃金");
+  expect(mark?.closest("p")?.textContent).toBe(speech.text);
+});
+
+it("[1903] カードは会議の画面へ、発言者名は発言者名の検索結果へ、原文のリンクは会議録へ移る", async () => {
+  renderWithProviders(<SpeechCard speech={speech} kind="question" />);
+
+  const meetingLink = await screen.findByRole("link", {
+    name: "予算委員会の会議を開く",
+  });
+  expect(meetingLink).toHaveAttribute("href", `/meetings/${speech.meetingId}`);
+  expect(screen.getByRole("link", { name: speech.speaker })).toHaveAttribute(
+    "href",
+    `/search?speaker=${encodeURIComponent(speech.speaker)}`,
+  );
+  const sourceLink = screen.getByRole("link", { name: /原文を見る/ });
+  expect(sourceLink).toHaveAttribute("href", speech.url);
+  expect(sourceLink).toHaveAttribute("target", "_blank");
+  expect(sourceLink).toHaveAttribute("rel", "noopener noreferrer");
+});
