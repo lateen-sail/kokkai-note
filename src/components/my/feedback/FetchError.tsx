@@ -10,7 +10,7 @@ export function FetchError({ subject, onRetry }: FetchErrorProps) {
   return (
     <div
       role="alert"
-      className="flex flex-col items-center gap-4 rounded-lg border border-border bg-background px-5 py-6 text-center"
+      className="flex flex-col items-center gap-4 rounded-lg px-5 py-6 text-center"
     >
       <p className="flex items-center gap-2 text-body-sm">
         <CircleAlert
@@ -22,7 +22,7 @@ export function FetchError({ subject, onRetry }: FetchErrorProps) {
       <button
         type="button"
         onClick={onRetry}
-        className="inline-flex h-12 items-center gap-2 rounded-full border border-input bg-background px-6 text-label font-bold text-primary shadow-sm transition duration-150 ease-out hover:border-primary hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]"
+        className="inline-flex h-12 items-center gap-2 rounded-full border border-input bg-background px-6 text-label font-bold text-primary shadow-sm transition duration-150 ease-out hover:border-primary hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]"
       >
         <RotateCw className="size-4" aria-hidden="true" />
         再読み込みする
