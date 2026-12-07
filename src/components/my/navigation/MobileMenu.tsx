@@ -43,7 +43,7 @@ export function MobileMenu({ isOpen, onOpenChange }: MobileMenuProps) {
         onSubmit={() => {
           onOpenChange(false);
         }}
-        className="w-72 max-w-[85vw] gap-0 overflow-y-auto p-4 motion-reduce:animate-none!"
+        className="w-72 max-w-[85vw] gap-0 overflow-y-auto overscroll-contain p-4 motion-reduce:animate-none!"
       >
         <SheetTitle className="sr-only">メニュー</SheetTitle>
         <SheetDescription className="sr-only">
