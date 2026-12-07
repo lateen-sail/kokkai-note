@@ -48,4 +48,15 @@ describe("Sidebar", () => {
       screen.queryByRole("link", { name: "物価・賃金" }),
     ).not.toBeInTheDocument();
   });
+
+  it("[1801] サイドバーの下部に出典を表示する", async () => {
+    renderWithProviders(<Sidebar />);
+
+    const sidebar = await screen.findByRole("complementary");
+    expect(
+      within(sidebar).getByText(
+        "出典：国立国会図書館『国会会議録検索システム』",
+      ),
+    ).toBeInTheDocument();
+  });
 });
