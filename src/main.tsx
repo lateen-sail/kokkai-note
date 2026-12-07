@@ -1,12 +1,13 @@
 import "@/styles/styles.css";
 
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { LatestSpeech } from "@/features/search/components/LatestSpeech";
 import { createQueryClient } from "@/lib/queryClient";
 import { createPersistOptions } from "@/lib/queryPersister";
+import { createAppRouter } from "@/router";
 
 // 本番のビルドでは DEV が false になり、MSW の読み込みごと消える
 const isMockingEnabled =
@@ -38,15 +39,15 @@ const persistOptions = createPersistOptions(
   isMockingEnabled ? { storage: null } : {},
 );
 
-// #15 で、ルーターと画面の枠に置き換える
+const router = createAppRouter();
+
 createRoot(root).render(
   <StrictMode>
     <PersistQueryClientProvider
       client={queryClient}
       persistOptions={persistOptions}
     >
-      <h1>国会ノート</h1>
-      <LatestSpeech />
+      <RouterProvider router={router} />
     </PersistQueryClientProvider>
   </StrictMode>,
 );

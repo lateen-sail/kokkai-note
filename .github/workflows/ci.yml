@@ -43,8 +43,9 @@ jobs:
       - uses: actions/dependency-review-action@v5
         with:
           allow-licenses: MIT, ISC, 0BSD, BSD-2-Clause, BSD-3-Clause, Apache-2.0, OFL-1.1, CC0-1.0, CC-BY-4.0, BlueOak-1.0.0
-          # axe-core は MPL-2.0。a11y テストだけで使い、配信するファイルには入らないため個別に許可する
-          allow-dependencies-licenses: pkg:npm/axe-core, pkg:npm/%40axe-core/playwright
+          # axe-core は MPL-2.0。a11y テストだけで使い、配信するファイルには入らないため個別に許可する。
+          # isbot は Unlicense（パブリックドメイン相当）。TanStack Router の SSR 用の依存で、配信するファイルには入らないため個別に許可する
+          allow-dependencies-licenses: pkg:npm/axe-core, pkg:npm/%40axe-core/playwright, pkg:npm/isbot
 
   commitlint:
     if: github.actor != 'dependabot[bot]'

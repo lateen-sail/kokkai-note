@@ -13,7 +13,9 @@ const SPEECH_ENDPOINT = "https://kokkai.example.test/api/speech";
 it("[1101] 新しい発言を、発言者と本文で表示する", async () => {
   renderWithProviders(<LatestSpeech />);
 
-  expect(screen.getByText("新しい発言を読み込んでいます")).toBeInTheDocument();
+  expect(
+    await screen.findByText("新しい発言を読み込んでいます"),
+  ).toBeInTheDocument();
   expect(await screen.findByText("藤井比早之")).toBeInTheDocument();
   expect(screen.getByText(/地方創生を担当する/)).toBeInTheDocument();
 });
