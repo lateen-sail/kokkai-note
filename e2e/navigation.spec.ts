@@ -51,6 +51,27 @@ test.describe("デスクトップ", () => {
     await sidebar.getByRole("link", { name: "防災" }).click();
     await expect(page).toHaveURL(/\/kokkai-note\/search\?theme=disaster$/);
   });
+
+  test("[8402] テーマのタグにホバーすると、大きさと位置を変えずに差し色の縁が付く", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "タッチの端末ではホバーの動きを付けない");
+    await page.goto("./");
+    const tag = page
+      .getByRole("complementary")
+      .getByRole("link", { name: "物価・賃金" });
+    const before = await tag.boundingBox();
+
+    await tag.hover();
+
+    // 物価・賃金の差し色（--ref-color-orange-400: #f38230）
+    await expect(tag).toHaveCSS(
+      "box-shadow",
+      /rgb\(243, 130, 48\) 0px 0px 0px 1\.5px inset/,
+    );
+    expect(await tag.boundingBox()).toEqual(before);
+  });
 });
 
 test.describe("モバイル", () => {
