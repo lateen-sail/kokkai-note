@@ -27,6 +27,7 @@ export function SearchForm({ defaultQuery }: SearchFormProps) {
       <input
         type="search"
         name="q"
+        autoComplete="off"
         defaultValue={defaultQuery}
         placeholder="キーワード、議員名"
         aria-label="キーワード、議員名で検索"
