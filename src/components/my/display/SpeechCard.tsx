@@ -75,8 +75,8 @@ export function SpeechCard({
   return (
     <article style={cardColors(theme)} className={CARD_CLASS}>
       <div className="mb-3 flex items-center justify-between gap-2">
-        {theme ? <CardThemeTag theme={theme} /> : <span />}
-        <span className="inline-flex items-center rounded-full border border-input px-2 py-0.5 text-caption text-subtle-foreground">
+        {theme ? <CardThemeTag theme={theme} /> : null}
+        <span className="ml-auto inline-flex items-center rounded-full border border-input px-2 py-0.5 text-caption text-subtle-foreground">
           {KIND_LABELS[kind]}
         </span>
       </div>
