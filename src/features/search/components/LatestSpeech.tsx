@@ -1,3 +1,4 @@
+import { FetchError } from "@/components/my/feedback/FetchError";
 import { useLatestSpeeches } from "@/features/search/hooks/useLatestSpeeches";
 import type { Speech } from "@/types/kokkai";
 
@@ -7,22 +8,17 @@ type LatestSpeechBodyProps = {
   speech?: Speech;
   isPending: boolean;
   isError: boolean;
+  retry: () => void;
 };
 
 function LatestSpeechBody({
   speech,
   isPending,
   isError,
+  retry,
 }: LatestSpeechBodyProps) {
   if (isPending) return <p role="status">新しい発言を読み込んでいます</p>;
-  if (isError) {
-    return (
-      <div role="alert">
-        <p>新しい発言を読み込めませんでした</p>
-        <p>時間をおいて、もう一度お試しください</p>
-      </div>
-    );
-  }
+  if (isError) return <FetchError subject="新しい発言" onRetry={retry} />;
   if (speech === undefined) return <p>新しい発言はありません</p>;
   return (
     <article>
