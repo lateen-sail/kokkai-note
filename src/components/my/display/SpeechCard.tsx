@@ -40,11 +40,11 @@ const INNER_LINK_CLASS =
 function cardColors(theme?: Theme) {
   return {
     "--card-accent": theme
-      ? `var(--color-theme-${theme.id}-accent)`
-      : "var(--color-primary)",
+      ? `var(--theme-${theme.id}-accent)`
+      : "var(--primary)",
     "--card-arrow": theme
-      ? `var(--color-theme-${theme.id}-foreground)`
-      : "var(--color-primary)",
+      ? `var(--theme-${theme.id}-foreground)`
+      : "var(--primary)",
   } as CSSProperties;
 }
 
