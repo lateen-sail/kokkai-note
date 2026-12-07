@@ -1,10 +1,19 @@
 import { Outlet } from "@tanstack/react-router";
+import { useState } from "react";
 
-// サイドバーとモバイルのメニューは #17 で足す
+import { MobileMenu } from "@/components/my/navigation/MobileMenu";
+import { Sidebar } from "@/components/my/navigation/Sidebar";
+
 export function RootLayout() {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
   return (
-    <main className="min-w-0 px-4 pt-6 pb-16 lg:px-12 lg:pt-10">
-      <Outlet />
-    </main>
+    <div className="flex flex-col lg:flex-row">
+      <MobileMenu isOpen={isMenuOpen} onOpenChange={setIsMenuOpen} />
+      <Sidebar />
+      <main className="min-w-0 flex-1 px-4 pt-6 pb-16 lg:px-12 lg:pt-10">
+        <Outlet />
+      </main>
+    </div>
   );
 }
