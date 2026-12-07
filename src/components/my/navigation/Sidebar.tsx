@@ -7,6 +7,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { Attribution } from "@/components/my/display/Attribution";
 import { Logo } from "@/components/my/display/Logo";
 import { ThemeTag } from "@/components/my/display/ThemeTag";
 import { SearchForm } from "@/components/my/input/SearchForm";
@@ -30,10 +31,10 @@ const MENU_ITEMS: MenuItem[] = [
   { to: "/about", label: "このアプリについて", icon: Info },
 ];
 
-// サイドバーとモバイルのパネルで共通の中身
+// サイドバーとモバイルのパネルで共通の中身。出典は下部に寄せる
 export function SidebarContent() {
   return (
-    <div className="grid gap-6">
+    <div className="flex flex-1 flex-col gap-6">
       <SearchForm />
       <nav aria-label="メニュー" className="grid gap-1">
         {MENU_ITEMS.map(({ to, label, icon: Icon, exact }) => (
@@ -65,13 +66,16 @@ export function SidebarContent() {
           ))}
         </CollapsibleContent>
       </Collapsible>
+      <div className="mt-auto border-t border-border pt-4">
+        <Attribution />
+      </div>
     </div>
   );
 }
 
 export function Sidebar() {
   return (
-    <aside className="sticky top-3 m-3 hidden h-[calc(100vh-1.5rem)] w-60 shrink-0 overflow-y-auto rounded-lg border border-border bg-sidebar px-4 py-6 text-sidebar-foreground shadow-lg lg:block">
+    <aside className="sticky top-3 m-3 hidden h-[calc(100vh-1.5rem)] w-60 shrink-0 flex-col overflow-y-auto rounded-lg border border-border bg-sidebar px-4 py-6 text-sidebar-foreground shadow-lg lg:flex">
       <div className="mb-6">
         <Logo />
       </div>
