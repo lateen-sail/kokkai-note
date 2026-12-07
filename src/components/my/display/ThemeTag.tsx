@@ -14,9 +14,10 @@ type ThemeTagProps = {
 // テーマの検索結果へのリンク。色だけで区別しないよう、アイコンとテーマ名を必ず添える（NFR-015）
 export function ThemeTag({ theme }: ThemeTagProps) {
   const Icon = theme.icon;
-  // ホバーの縁の差し色。クラスを組み立てると Tailwind が拾えないため、変数で渡す
+  // ホバーの縁の差し色。クラスを組み立てると Tailwind が拾えないため、変数で渡す。
+  // --color-* は @theme inline で CSS の変数として出力されないため、variables.css の値を参照する
   const accent = {
-    "--theme-accent": `var(--color-theme-${theme.id}-accent)`,
+    "--theme-accent": `var(--theme-${theme.id}-accent)`,
   } as CSSProperties;
 
   return (
