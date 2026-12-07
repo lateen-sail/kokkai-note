@@ -25,7 +25,7 @@ it("[1902] マーカーはテーマの面の色で引く", () => {
   );
 
   const mark = container.querySelector("mark");
-  expect(mark?.getAttribute("style")).toContain(`--color-theme-${theme.id})`);
+  expect(mark?.getAttribute("style")).toContain(`--theme-${theme.id})`);
 });
 
 it("[1902] テーマがないときは蛍光ペンの色で引く", () => {
@@ -34,7 +34,7 @@ it("[1902] テーマがないときは蛍光ペンの色で引く", () => {
   );
 
   expect(container.querySelector("mark")?.getAttribute("style")).toContain(
-    "--color-highlight)",
+    "--highlight)",
   );
 });
 

@@ -36,9 +36,7 @@ function splitByWords(text: string, words: string[]): TextPart[] {
 // 本文は原文のまま出し、一致した語にだけマーカーを引く
 export function Highlight({ text, words, theme }: HighlightProps) {
   const color = {
-    "--marker-color": theme
-      ? `var(--color-theme-${theme.id})`
-      : "var(--color-highlight)",
+    "--marker-color": theme ? `var(--theme-${theme.id})` : "var(--highlight)",
   } as CSSProperties;
 
   return splitByWords(text, words).map((part, index) =>
