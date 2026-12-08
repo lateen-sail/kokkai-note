@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, ExternalLink } from "lucide-react";
 import type { CSSProperties } from "react";
 
+import { Collapsible } from "@/components/my/display/Collapsible";
 import { Highlight } from "@/components/my/display/Highlight";
 import type { Theme } from "@/lib/themes";
 import type { Speech } from "@/types/kokkai";
@@ -19,6 +20,9 @@ const KIND_LABELS: Record<SpeechKind, string> = {
   question: "質問",
   answer: "答弁",
 };
+
+// 長い発言は最初の5行だけを見せる（FR-013）
+const COLLAPSED_LINES = 5;
 
 // 既定の値を毎回作り直さないよう、外に置く
 const NO_WORDS: string[] = [];
@@ -80,9 +84,17 @@ export function SpeechCard({
           {KIND_LABELS[kind]}
         </span>
       </div>
-      <p className="mb-4 flex-1 text-body-lg wrap-break-word whitespace-pre-line">
-        <Highlight text={speech.text} words={highlightWords} theme={theme} />
-      </p>
+      <div className="mb-4 flex-1">
+        <Collapsible lines={COLLAPSED_LINES}>
+          <p className="text-body-lg wrap-break-word whitespace-pre-line">
+            <Highlight
+              text={speech.text}
+              words={highlightWords}
+              theme={theme}
+            />
+          </p>
+        </Collapsible>
+      </div>
       <div className="flex items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-label font-bold">
