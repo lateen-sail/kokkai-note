@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { Collapsible } from "./Collapsible";
 
@@ -16,19 +16,8 @@ function stubHeights({ contentLines }: { contentLines: number }) {
   );
 }
 
-beforeEach(() => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-});
-
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 
 it("[2001] 5行を超える本文は、最初の5行に切って「続きを読む」を表示する", () => {

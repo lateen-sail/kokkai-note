@@ -1,0 +1,112 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { render, screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { expect, it } from "vitest";
+
+import { createQueryClient } from "@/lib/queryClient";
+import { server } from "@/mocks/server";
+import { createAppRouter } from "@/router";
+
+import speechEmpty from "../../fixtures/kokkai/speech/empty.json";
+import speechSuccess from "../../fixtures/kokkai/speech/success.json";
+
+const SPEECH_ENDPOINT = "https://kokkai.example.test/api/speech";
+const PAGE_SIZE = 20;
+
+const [firstRecord] = speechSuccess.speechRecord;
+if (firstRecord === undefined) throw new Error("見本の発言がない");
+
+// 見本は3件のため、1回で返る20件を、日付の新しい順に並べて作る
+const twentyRecords = {
+  ...speechSuccess,
+  numberOfRecords: 3645,
+  numberOfReturn: PAGE_SIZE,
+  nextRecordPosition: PAGE_SIZE + 1,
+  speechRecord: Array.from({ length: PAGE_SIZE }, (_, index) => ({
+    ...firstRecord,
+    speechID: `speech-${String(index)}`,
+    speaker: `発言者${String(index)}`,
+    date: `2026-10-${String(PAGE_SIZE + 1 - index).padStart(2, "0")}`,
+  })),
+};
+
+const renderAt = (url: string) => {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider
+        router={createAppRouter({
+          history: createMemoryHistory({ initialEntries: [url] }),
+        })}
+      />
+    </QueryClientProvider>,
+  );
+};
+
+it("[2101] テーマの検索結果は、発言を API の順（新しい順）に20件表示する", async () => {
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(twentyRecords)));
+  renderAt("/search?theme=prices");
+
+  const list = await screen.findByRole("list", { name: "物価・賃金の発言" });
+  const cards = await within(list).findAllByRole("article");
+  expect(cards).toHaveLength(PAGE_SIZE);
+  expect(cards.map((card) => card.querySelector("time")?.textContent)).toEqual(
+    twentyRecords.speechRecord.map((record) => record.date),
+  );
+});
+
+it("[2101] 発言カードに、テーマ、質問・答弁の別、テーマの語のマーカーを付ける", async () => {
+  renderAt("/search?theme=prices");
+
+  const list = await screen.findByRole("list", { name: "物価・賃金の発言" });
+  const [card] = await within(list).findAllByRole("article");
+  if (card === undefined) throw new Error("カードがない");
+  expect(within(card).getByText("物価・賃金")).toBeInTheDocument();
+  // 見本の発言者は大臣のため答弁
+  expect(within(card).getByText("答弁")).toBeInTheDocument();
+  expect(
+    [...card.querySelectorAll("mark")].map((mark) => mark.textContent),
+  ).toContain("物価");
+});
+
+it("[2102] 画面の上部に、テーマ名の見出し、件数、テーマのタグを表示する", async () => {
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(twentyRecords)));
+  renderAt("/search?theme=prices");
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "物価・賃金" }),
+  ).toBeInTheDocument();
+  expect(await screen.findByText("3,645 件の発言")).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("main")).getByRole("link", { name: "物価・賃金" }),
+  ).toHaveAttribute("href", "/search?theme=prices");
+});
+
+it("[2101] 0件のときは、条件に合う発言がないことを表示する", async () => {
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(speechEmpty)));
+  renderAt("/search?theme=prices");
+
+  expect(
+    await screen.findByText("条件に合う発言はありません"),
+  ).toBeInTheDocument();
+  expect(screen.getByText("0 件の発言")).toBeInTheDocument();
+  expect(screen.queryByRole("article")).toBeNull();
+});
+
+it("[2101] 取得に失敗したときは、再読み込みのボタンを表示する", async () => {
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
+  renderAt("/search?theme=prices");
+
+  expect(
+    await screen.findByRole("button", { name: "再読み込みする" }),
+  ).toBeInTheDocument();
+});
+
+it("[2101] 知らないテーマは、テーマの検索結果を出さない", async () => {
+  renderAt("/search?theme=unknown");
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "検索結果" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("article")).toBeNull();
+});
