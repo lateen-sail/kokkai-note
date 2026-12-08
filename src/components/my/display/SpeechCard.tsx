@@ -4,21 +4,21 @@ import type { CSSProperties } from "react";
 
 import { Collapsible } from "@/components/my/display/Collapsible";
 import { Highlight } from "@/components/my/display/Highlight";
+import type { SpeakerRole } from "@/lib/speakerRole";
 import type { Theme } from "@/lib/themes";
 import type { Speech } from "@/types/kokkai";
 
-type SpeechKind = "question" | "answer";
-
 type SpeechCardProps = {
   speech: Speech;
-  kind: SpeechKind;
+  kind: SpeakerRole;
   theme?: Theme;
   highlightWords?: string[];
 };
 
-const KIND_LABELS: Record<SpeechKind, string> = {
+const KIND_LABELS: Record<SpeakerRole, string> = {
   question: "質問",
   answer: "答弁",
+  chair: "議事進行",
 };
 
 // 長い発言は最初の5行だけを見せる（FR-013）

@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { THEMES } from "@/lib/themes";
 import { renderWithProviders } from "@/test/render";
@@ -9,21 +9,6 @@ import { SpeechCard } from "./SpeechCard";
 
 const theme = THEMES[0];
 if (!theme) throw new Error("テーマの定義がない");
-
-// jsdom には ResizeObserver がないため、本文の折りたたみが測れるよう置き換える
-beforeEach(() => {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 const speech: Speech = {
   id: "121704024X00320261008_5",
@@ -104,4 +89,11 @@ it("[2001] カードの本文は5行で折りたたむ", async () => {
   const content = card.querySelector("p")?.parentElement;
   expect(content).toHaveClass("line-clamp-(--lines)");
   expect(content?.style.getPropertyValue("--lines")).toBe("5");
+});
+
+it("[2101] 委員長などの議事進行の発言は「議事進行」と表示する", async () => {
+  renderWithProviders(<SpeechCard speech={speech} kind="chair" />);
+
+  const card = await screen.findByRole("article");
+  expect(within(card).getByText("議事進行")).toBeInTheDocument();
 });
