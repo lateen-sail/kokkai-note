@@ -2,7 +2,7 @@ import { expect, test } from "./support/test";
 
 const PAGES = [
   { path: "./", heading: "国会ノート" },
-  { path: "./search?q=物価", heading: "検索結果" },
+  { path: "./search?q=物価", heading: "物価" },
   { path: "./meetings", heading: "最近の会議" },
   { path: "./meetings/122204024X00720261106", heading: "会議" },
   { path: "./about", heading: "このアプリについて" },

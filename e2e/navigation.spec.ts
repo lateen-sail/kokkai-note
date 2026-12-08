@@ -45,7 +45,7 @@ test.describe("デスクトップ", () => {
     await sidebar.getByRole("searchbox").press("Enter");
     await expect(page).toHaveURL(/\/kokkai-note\/search\?q=/);
     await expect(
-      page.getByRole("heading", { level: 1, name: "検索結果" }),
+      page.getByRole("heading", { level: 1, name: "物価" }),
     ).toBeVisible();
 
     await sidebar.getByRole("link", { name: "防災" }).click();

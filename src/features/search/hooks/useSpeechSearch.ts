@@ -1,10 +1,11 @@
 import { useKokkaiApi } from "@/hooks/useKokkaiApi";
 import { fetchSpeeches, type KokkaiQuery } from "@/lib/kokkaiClient";
-import { type ThemeId, THEMES } from "@/lib/themes";
+import type { SearchQuery } from "@/lib/searchParams";
+import { THEMES } from "@/lib/themes";
 import type { Page, Speech } from "@/types/kokkai";
 
-// キーワード（#22）と発言者名（#24）の条件は、それぞれの Issue で足す
-type SpeechSearchParams = { kind: "theme"; theme: ThemeId };
+// 発言者名（#24）の条件は #24 で足す
+type SpeechSearchParams = Extract<SearchQuery, { kind: "theme" | "keyword" }>;
 
 type UseSpeechSearch = (params: SpeechSearchParams) => {
   data?: Page<Speech>;
@@ -16,8 +17,12 @@ type UseSpeechSearch = (params: SpeechSearchParams) => {
 // 1回に表示する件数（FR-002）
 const PAGE_SIZE = 20;
 
-const toQuery = ({ theme }: SpeechSearchParams): KokkaiQuery => {
-  const keyword = THEMES.find(({ id }) => id === theme)?.keyword;
+const toQuery = (params: SpeechSearchParams): KokkaiQuery => {
+  if (params.kind === "keyword") {
+    // 本文の冒頭に「○<発言者名>君」が入るため、any だけで本文と発言者名の両方を探せる
+    return { any: params.q, maximumRecords: PAGE_SIZE };
+  }
+  const keyword = THEMES.find(({ id }) => id === params.theme)?.keyword;
   // any は語を並べると AND になるため、代表の1語だけで探す（adr/20261031-search-themes-by-keyword.md）
   return { any: keyword, maximumRecords: PAGE_SIZE };
 };

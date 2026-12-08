@@ -2,11 +2,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import type { SubmitEvent } from "react";
 
+import { toSearchParams } from "@/lib/searchParams";
+
 type SearchFormProps = {
   defaultQuery?: string;
 };
 
-// 検索の処理は #22 で作る。ここでは検索結果の画面へ語を渡すだけ
+// 入力した語で、検索結果の画面へ移る（FR-003）
 export function SearchForm({ defaultQuery }: SearchFormProps) {
   const navigate = useNavigate();
 
@@ -14,7 +16,10 @@ export function SearchForm({ defaultQuery }: SearchFormProps) {
     event.preventDefault();
     const query = new FormData(event.currentTarget).get("q");
     if (typeof query !== "string" || query.trim() === "") return;
-    void navigate({ to: "/search", search: { q: query.trim() } });
+    void navigate({
+      to: "/search",
+      search: toSearchParams({ kind: "keyword", q: query }),
+    });
   }
 
   return (
