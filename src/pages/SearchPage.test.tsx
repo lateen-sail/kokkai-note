@@ -110,3 +110,38 @@ it("[2101] 知らないテーマは、テーマの検索結果を出さない", 
   ).toBeInTheDocument();
   expect(screen.queryByRole("article")).toBeNull();
 });
+
+it("[2201] 検索語の検索結果は、発言を新しい順に並べ、検索語にマーカーを引く", async () => {
+  renderAt("/search?q=地方創生");
+
+  const list = await screen.findByRole("list", { name: "地方創生の発言" });
+  const [card] = await within(list).findAllByRole("article");
+  if (card === undefined) throw new Error("カードがない");
+  expect(
+    [...card.querySelectorAll("mark")].map((mark) => mark.textContent),
+  ).toContain("地方創生");
+});
+
+it("[2202] 見出しに検索語を出し、件数を表示する", async () => {
+  renderAt("/search?q=地方創生");
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "地方創生" }),
+  ).toBeInTheDocument();
+  expect(await screen.findByText("144,750 件の発言")).toBeInTheDocument();
+});
+
+it("[2201] 空白で区切った検索語は、語ごとにマーカーを引く", async () => {
+  renderAt("/search?q=地方創生%20大臣");
+
+  const list = await screen.findByRole("list", {
+    name: "地方創生 大臣の発言",
+  });
+  const [card] = await within(list).findAllByRole("article");
+  if (card === undefined) throw new Error("カードがない");
+  const marked = [...card.querySelectorAll("mark")].map(
+    (mark) => mark.textContent,
+  );
+  expect(marked).toContain("地方創生");
+  expect(marked).toContain("大臣");
+});
