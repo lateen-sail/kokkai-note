@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { THEMES } from "@/lib/themes";
 import { renderWithProviders } from "@/test/render";
@@ -9,6 +9,21 @@ import { SpeechCard } from "./SpeechCard";
 
 const theme = THEMES[0];
 if (!theme) throw new Error("テーマの定義がない");
+
+// jsdom には ResizeObserver がないため、本文の折りたたみが測れるよう置き換える
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const speech: Speech = {
   id: "121704024X00320261008_5",
@@ -80,4 +95,13 @@ it("[1903] カードは会議の画面へ、発言者名は発言者名の検索
   expect(sourceLink).toHaveAttribute("href", speech.url);
   expect(sourceLink).toHaveAttribute("target", "_blank");
   expect(sourceLink).toHaveAttribute("rel", "noopener noreferrer");
+});
+
+it("[2001] カードの本文は5行で折りたたむ", async () => {
+  renderWithProviders(<SpeechCard speech={speech} kind="question" />);
+
+  const card = await screen.findByRole("article");
+  const content = card.querySelector("p")?.parentElement;
+  expect(content).toHaveClass("line-clamp-(--lines)");
+  expect(content?.style.getPropertyValue("--lines")).toBe("5");
 });
