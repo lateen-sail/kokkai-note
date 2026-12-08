@@ -12,6 +12,14 @@ vi.mock("./src/lib/requestQueue", () => ({
   }),
 }));
 
+// jsdom には ResizeObserver がないため、何もしない代わりを置く。高さで振る舞いが変わる部品のテストでは、高さを決めて渡す
+class NoopResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal("ResizeObserver", NoopResizeObserver);
+
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });
 });
