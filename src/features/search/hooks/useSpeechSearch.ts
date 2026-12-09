@@ -1,4 +1,6 @@
-import { useKokkaiApi } from "@/hooks/useKokkaiApi";
+import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
+
+import { CACHE_POLICY } from "@/hooks/useKokkaiApi";
 import { fetchSpeeches, type KokkaiQuery } from "@/lib/kokkaiClient";
 import type { SearchQuery } from "@/lib/searchParams";
 import { THEMES } from "@/lib/themes";
@@ -12,9 +14,12 @@ type UseSpeechSearch = (params: SpeechSearchParams) => {
   isPending: boolean;
   error: Error | null;
   refetch: () => void;
+  isFetchingNextPage: boolean;
+  nextPageError: Error | null;
+  fetchNextPage: () => void;
 };
 
-// 1回に表示する件数（FR-002）
+// 1回に表示する件数（FR-002、FR-014）
 const PAGE_SIZE = 20;
 
 const toQuery = (params: SpeechSearchParams): KokkaiQuery => {
@@ -27,22 +32,66 @@ const toQuery = (params: SpeechSearchParams): KokkaiQuery => {
   return { any: keyword, maximumRecords: PAGE_SIZE };
 };
 
-// 発言 API は新しい順に返すため、並べ替えずに使う
+// 続きを取る間に新しい発言が増えると、位置がずれて同じ発言が続きに入るため、先に出た方だけを残す
+const mergePages = ({ pages }: InfiniteData<Page<Speech>>): Page<Speech> => {
+  const seen = new Set<string>();
+  const items = pages
+    .flatMap((page) => page.items)
+    .filter(({ id }) => {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  const nextPosition = pages.at(-1)?.nextPosition;
+  return {
+    total: pages[0]?.total ?? 0,
+    items,
+    ...(nextPosition === undefined ? {} : { nextPosition }),
+  };
+};
+
+// 発言 API は新しい順に返すため、並べ替えずに使う。
+// 保存した結果の形が1回分の Page から変わったため、古い保存と混ざらないよう queryKey を分ける
 export const useSpeechSearch: UseSpeechSearch = (params) => {
   const query = toQuery(params);
-  const { data, isPending, error, isRefetching, refetch } = useKokkaiApi({
-    kind: "speechSearch",
-    queryKey: ["speeches", query],
-    queryFn: () => fetchSpeeches(query),
+  const {
+    data,
+    isPending,
+    error,
+    isRefetching,
+    isFetching,
+    isFetchNextPageError,
+    isFetchingNextPage,
+    refetch,
+    fetchNextPage,
+  } = useInfiniteQuery({
+    queryKey: ["speechPages", query],
+    queryFn: ({ pageParam }) =>
+      fetchSpeeches(
+        pageParam === undefined ? query : { ...query, startRecord: pageParam },
+      ),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextPosition,
+    select: mergePages,
+    staleTime: CACHE_POLICY.speechSearch.staleTimeMs,
   });
   // 取り直しの間は、失敗の表示を残さず読み込み中にする
   const isRetrying = error !== null && isRefetching;
+  // 続きの失敗は、取得済みの一覧を残したまま、続きの場所にだけ出す
+  const firstPageError = isFetchNextPageError ? null : error;
   return {
     ...(data === undefined ? {} : { data }),
     isPending: isPending || isRetrying,
-    error: isRetrying ? null : error,
+    error: isRetrying ? null : firstPageError,
     refetch: () => {
       void refetch();
+    },
+    isFetchingNextPage,
+    nextPageError: isFetchNextPageError && !isFetchingNextPage ? error : null,
+    fetchNextPage: () => {
+      // 取得中に重ねて求めると、取得中の結果を上書きするため無視する
+      if (isFetching || data?.nextPosition === undefined) return;
+      void fetchNextPage();
     },
   };
 };

@@ -86,3 +86,137 @@ it("[2201] 検索語で、本文と発言者名を含む発言を20件取得す�
     recordPacking: "json",
   });
 });
+
+const [firstRecord] = speechSuccess.speechRecord;
+if (firstRecord === undefined) throw new Error("見本の発言がない");
+
+// startRecord から20件を返し、total を超えたら続きを返さない見本
+const pagedResponse = (startRecord: number, total: number) => {
+  const count = Math.min(20, total - startRecord + 1);
+  const next = startRecord + count;
+  return {
+    ...speechSuccess,
+    numberOfRecords: total,
+    numberOfReturn: count,
+    startRecord,
+    nextRecordPosition: next > total ? null : next,
+    speechRecord: Array.from({ length: count }, (_, index) => ({
+      ...firstRecord,
+      speechID: `speech-${String(startRecord + index)}`,
+    })),
+  };
+};
+
+it("[2301] 続きを求めると、前の応答の続きの位置から20件を取得し、末尾に足す", async () => {
+  const requests: URL[] = [];
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      const url = new URL(request.url);
+      requests.push(url);
+      const start = Number(url.searchParams.get("startRecord") ?? "1");
+      return HttpResponse.json(pagedResponse(start, 45));
+    }),
+  );
+
+  const { result } = renderHook(
+    () => useSpeechSearch({ kind: "keyword", q: "物価" }),
+    { wrapper: createWrapper() },
+  );
+  await waitFor(() => {
+    expect(result.current.data?.items).toHaveLength(20);
+  });
+
+  result.current.fetchNextPage();
+  await waitFor(() => {
+    expect(result.current.data?.items).toHaveLength(40);
+  });
+  expect(result.current.isFetchingNextPage).toBe(false);
+  expect(result.current.data?.total).toBe(45);
+  expect(result.current.data?.items.at(20)?.id).toBe("speech-21");
+  expect(Object.fromEntries(requests[1]?.searchParams ?? [])).toEqual({
+    any: "物価",
+    startRecord: "21",
+    maximumRecords: "20",
+    recordPacking: "json",
+  });
+});
+
+it("[2303] 続きがなくなると、続きの位置を返さない", async () => {
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      const start = Number(
+        new URL(request.url).searchParams.get("startRecord") ?? "1",
+      );
+      return HttpResponse.json(pagedResponse(start, 25));
+    }),
+  );
+
+  const { result } = renderHook(
+    () => useSpeechSearch({ kind: "keyword", q: "物価" }),
+    { wrapper: createWrapper() },
+  );
+  await waitFor(() => {
+    expect(result.current.data?.nextPosition).toBe(21);
+  });
+
+  result.current.fetchNextPage();
+  await waitFor(() => {
+    expect(result.current.data?.items).toHaveLength(25);
+  });
+  expect(result.current.data?.nextPosition).toBeUndefined();
+});
+
+it("[2301] 取得の間に新しい発言が増えて同じ発言が続きに入っても、重ねて足さない", async () => {
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      const start = Number(
+        new URL(request.url).searchParams.get("startRecord") ?? "1",
+      );
+      // 2回目は、新しい発言が1件増えて1つずれた位置から返る
+      return HttpResponse.json(pagedResponse(start === 1 ? 1 : start - 1, 60));
+    }),
+  );
+
+  const { result } = renderHook(
+    () => useSpeechSearch({ kind: "keyword", q: "物価" }),
+    { wrapper: createWrapper() },
+  );
+  await waitFor(() => {
+    expect(result.current.data?.items).toHaveLength(20);
+  });
+
+  result.current.fetchNextPage();
+  await waitFor(() => {
+    expect(result.current.data?.items).toHaveLength(39);
+  });
+  const ids = result.current.data?.items.map(({ id }) => id) ?? [];
+  expect(new Set(ids).size).toBe(ids.length);
+});
+
+it("[2301] 続きの取得に失敗しても、取得済みの発言を残し、続きの失敗として返す", async () => {
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      const start = Number(
+        new URL(request.url).searchParams.get("startRecord") ?? "1",
+      );
+      return start === 1
+        ? HttpResponse.json(pagedResponse(1, 45))
+        : HttpResponse.error();
+    }),
+  );
+
+  const { result } = renderHook(
+    () => useSpeechSearch({ kind: "keyword", q: "物価" }),
+    { wrapper: createWrapper() },
+  );
+  await waitFor(() => {
+    expect(result.current.data?.items).toHaveLength(20);
+  });
+
+  result.current.fetchNextPage();
+  await waitFor(() => {
+    expect(result.current.nextPageError).not.toBeNull();
+  });
+  expect(result.current.error).toBeNull();
+  expect(result.current.data?.items).toHaveLength(20);
+});
