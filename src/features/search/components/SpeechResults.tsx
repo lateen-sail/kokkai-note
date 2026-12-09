@@ -119,10 +119,11 @@ export function SpeechResults({
       </p>
       <ul ref={listRef} aria-label={listLabel} className={LIST_CLASS}>
         {data.items.map((speech) => (
+          // フォーカスを移したカードが、モバイルの固定したヘッダーに隠れないよう余白を取る
           <li
             key={speech.id}
             tabIndex={-1}
-            className="rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="scroll-mt-20 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:scroll-mt-3"
           >
             <SpeechCard
               speech={speech}
