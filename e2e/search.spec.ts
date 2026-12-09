@@ -136,3 +136,53 @@ test("[2401] 発言カードの発言者名を押すと、見出しが「発言�
     page.getByRole("list", { name: "藤井比早之の発言" }).getByRole("article"),
   ).toHaveCount(3);
 });
+
+test("[2502] 絞り込みの条件が URL に入り、再読み込みしても条件と結果が保たれる", async ({
+  page,
+}) => {
+  const requests: URL[] = [];
+  page.on("request", (request) => {
+    if (request.url().startsWith("https://kokkai.ndl.go.jp/api/speech")) {
+      requests.push(new URL(request.url()));
+    }
+  });
+  await page.goto("./search?theme=prices");
+
+  await page.getByText("絞り込み（期間、院、会議名）").click();
+  await page.getByRole("combobox", { name: "期間" }).selectOption("1year");
+  await page.getByRole("combobox", { name: "院" }).selectOption("衆議院");
+  const meeting = page.getByRole("searchbox", { name: "会議名" });
+  await meeting.fill("総務委員会");
+  await meeting.press("Enter");
+
+  await expect(page).toHaveURL(/period=1year/);
+  await expect(page).toHaveURL(/house=/);
+  await expect(page).toHaveURL(/meeting=/);
+  // 提供元の負担を抑えるため、条件を変えるたびの取得は3秒ずつ空けて順に行われる（NFR-019）
+  await expect(page.getByText("直近1年 ・ 144,750 件の発言")).toBeVisible({
+    timeout: 15_000,
+  });
+
+  requests.length = 0;
+  await page.reload();
+
+  await expect(page.getByText("直近1年 ・ 144,750 件の発言")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "期間" })).toHaveValue(
+    "1year",
+  );
+  await expect(page.getByRole("combobox", { name: "院" })).toHaveValue(
+    "衆議院",
+  );
+  await expect(page.getByRole("searchbox", { name: "会議名" })).toHaveValue(
+    "総務委員会",
+  );
+  await expect(
+    page.getByRole("list", { name: "物価・賃金の発言" }).getByRole("article"),
+  ).toHaveCount(3);
+  // 再読み込みの後の取得は、保存した結果か、同じ条件での取り直しになる
+  for (const request of requests) {
+    expect(request.searchParams.get("nameOfHouse")).toBe("衆議院");
+    expect(request.searchParams.get("nameOfMeeting")).toBe("総務委員会");
+    expect(request.searchParams.has("from")).toBe(true);
+  }
+});
