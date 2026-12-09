@@ -6,10 +6,7 @@ import type { SearchQuery } from "@/lib/searchParams";
 import { THEMES } from "@/lib/themes";
 import type { Page, Speech } from "@/types/kokkai";
 
-// 発言者名（#24）の条件は #24 で足す
-type SpeechSearchParams = Extract<SearchQuery, { kind: "theme" | "keyword" }>;
-
-type UseSpeechSearch = (params: SpeechSearchParams) => {
+type UseSpeechSearch = (params: SearchQuery) => {
   data?: Page<Speech>;
   isPending: boolean;
   error: Error | null;
@@ -22,7 +19,11 @@ type UseSpeechSearch = (params: SpeechSearchParams) => {
 // 1回に表示する件数（FR-002、FR-014）
 const PAGE_SIZE = 20;
 
-const toQuery = (params: SpeechSearchParams): KokkaiQuery => {
+const toQuery = (params: SearchQuery): KokkaiQuery => {
+  if (params.kind === "speaker") {
+    // speaker は名前の一部でも当たる。同じ名前の別の人は、カードの会派と院で見分ける
+    return { speaker: params.speaker, maximumRecords: PAGE_SIZE };
+  }
   if (params.kind === "keyword") {
     // 本文の冒頭に「○<発言者名>君」が入るため、any だけで本文と発言者名の両方を探せる
     return { any: params.q, maximumRecords: PAGE_SIZE };
