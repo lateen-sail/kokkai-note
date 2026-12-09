@@ -1,7 +1,13 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { delay, http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 
 import { createQueryClient } from "@/lib/queryClient";
@@ -144,4 +150,133 @@ it("[2201] 空白で区切った検索語は、語ごとにマーカーを引く
   );
   expect(marked).toContain("地方創生");
   expect(marked).toContain("大臣");
+});
+
+// startRecord から20件を返し、total を超えたら続きを返さない見本
+const pagedRecords = (startRecord: number, total: number) => {
+  const count = Math.min(PAGE_SIZE, total - startRecord + 1);
+  const next = startRecord + count;
+  return {
+    ...speechSuccess,
+    numberOfRecords: total,
+    numberOfReturn: count,
+    startRecord,
+    nextRecordPosition: next > total ? null : next,
+    speechRecord: Array.from({ length: count }, (_, index) => ({
+      ...firstRecord,
+      speechID: `speech-${String(startRecord + index)}`,
+    })),
+  };
+};
+
+const startRecordOf = (request: Request): number =>
+  Number(new URL(request.url).searchParams.get("startRecord") ?? "1");
+
+const skeletons = () =>
+  document.querySelectorAll('[data-slot="speech-card-skeleton"]');
+
+it("[2301] 「もっと見る」を押すと、続きの20件を一覧の末尾に足す", async () => {
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) =>
+      HttpResponse.json(pagedRecords(startRecordOf(request), 45)),
+    ),
+  );
+  renderAt("/search?q=物価");
+
+  const list = await screen.findByRole("list", { name: "物価の発言" });
+  expect(await within(list).findAllByRole("article")).toHaveLength(PAGE_SIZE);
+
+  fireEvent.click(screen.getByRole("button", { name: "もっと見る" }));
+
+  await waitFor(() => {
+    expect(within(list).getAllByRole("article")).toHaveLength(PAGE_SIZE * 2);
+  });
+  // ボタンを押した後のフォーカスは、足した最初のカードへ移る
+  expect(within(list).getAllByRole("listitem")[PAGE_SIZE]).toHaveFocus();
+});
+
+it("[2302] 続きの読み込み中は、一覧の末尾にカードの形のスケルトンを出す", async () => {
+  server.use(
+    http.get(SPEECH_ENDPOINT, async ({ request }) => {
+      const start = startRecordOf(request);
+      if (start > 1) await delay("infinite");
+      return HttpResponse.json(pagedRecords(start, 45));
+    }),
+  );
+  renderAt("/search?q=物価");
+
+  const list = await screen.findByRole("list", { name: "物価の発言" });
+  await within(list).findAllByRole("article");
+  expect(skeletons()).toHaveLength(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "もっと見る" }));
+
+  expect(await screen.findByText("発言を読み込んでいます")).toBeInTheDocument();
+  expect(skeletons().length).toBeGreaterThan(0);
+  for (const skeleton of skeletons())
+    expect(list).toContainElement(skeleton as HTMLElement);
+});
+
+it("[2302] 最初の読み込み中も、カードの形のスケルトンを出す", async () => {
+  server.use(
+    http.get(SPEECH_ENDPOINT, async () => {
+      await delay("infinite");
+      return HttpResponse.json(speechSuccess);
+    }),
+  );
+  renderAt("/search?q=物価");
+
+  expect(await screen.findByText("発言を読み込んでいます")).toBeInTheDocument();
+  expect(skeletons().length).toBeGreaterThan(0);
+});
+
+it("[2303] 続きがあるときだけ「もっと見る」を出す", async () => {
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) =>
+      HttpResponse.json(pagedRecords(startRecordOf(request), 25)),
+    ),
+  );
+  renderAt("/search?q=物価");
+
+  const list = await screen.findByRole("list", { name: "物価の発言" });
+  await within(list).findAllByRole("article");
+  fireEvent.click(screen.getByRole("button", { name: "もっと見る" }));
+
+  await waitFor(() => {
+    expect(within(list).getAllByRole("article")).toHaveLength(25);
+  });
+  expect(screen.queryByRole("button", { name: "もっと見る" })).toBeNull();
+  // 消えたボタンのかわりに、足した最初のカードへフォーカスが移る
+  expect(within(list).getAllByRole("listitem")[PAGE_SIZE]).toHaveFocus();
+});
+
+it("[2301] 続きの取得に失敗すると、一覧を残したまま、続きの場所に再読み込みのボタンを出す", async () => {
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      const start = startRecordOf(request);
+      return start === 1
+        ? HttpResponse.json(pagedRecords(1, 45))
+        : HttpResponse.error();
+    }),
+  );
+  renderAt("/search?q=物価");
+
+  const list = await screen.findByRole("list", { name: "物価の発言" });
+  await within(list).findAllByRole("article");
+  fireEvent.click(screen.getByRole("button", { name: "もっと見る" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "続きの発言を読み込めませんでした",
+  );
+  expect(within(list).getAllByRole("article")).toHaveLength(PAGE_SIZE);
+
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) =>
+      HttpResponse.json(pagedRecords(startRecordOf(request), 45)),
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "再読み込みする" }));
+  await waitFor(() => {
+    expect(within(list).getAllByRole("article")).toHaveLength(PAGE_SIZE * 2);
+  });
 });

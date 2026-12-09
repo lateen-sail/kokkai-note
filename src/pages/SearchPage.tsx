@@ -12,7 +12,9 @@ export function SearchPage() {
   const query = parseSearchParams(route.useSearch());
   if (query?.kind === "theme") {
     const theme = THEMES.find(({ id }) => id === query.theme);
-    if (theme !== undefined) return <ThemeSearch theme={theme} />;
+    // テーマが変わったら、読み込んだ続きの数などの状態を持ち越さない
+    if (theme !== undefined)
+      return <ThemeSearch key={theme.id} theme={theme} />;
   }
   if (query?.kind === "keyword") {
     // 検索語が変わったら、折りたたみの開閉などの状態を持ち越さない
