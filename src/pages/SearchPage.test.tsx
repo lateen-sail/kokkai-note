@@ -280,3 +280,43 @@ it("[2301] 続きの取得に失敗すると、一覧を残したまま、続き
     expect(within(list).getAllByRole("article")).toHaveLength(PAGE_SIZE * 2);
   });
 });
+
+it("[2401] 発言者名の検索結果は、見出しを「発言者：<名前>」にし、その発言者の発言を新しい順に並べる", async () => {
+  const requests: URL[] = [];
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      requests.push(new URL(request.url));
+      return HttpResponse.json(twentyRecords);
+    }),
+  );
+  renderAt("/search?speaker=藤井比早之");
+
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "発言者：藤井比早之",
+    }),
+  ).toBeInTheDocument();
+  const list = await screen.findByRole("list", { name: "藤井比早之の発言" });
+  const cards = await within(list).findAllByRole("article");
+  expect(cards.map((card) => card.querySelector("time")?.textContent)).toEqual(
+    twentyRecords.speechRecord.map((record) => record.date),
+  );
+  expect(requests[0]?.searchParams.get("speaker")).toBe("藤井比早之");
+  expect(requests[0]?.searchParams.has("any")).toBe(false);
+});
+
+it("[2402] 発言者名の検索結果の上部には、発言者のプロフィールを出さず、名前と件数だけを出す", async () => {
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(twentyRecords)));
+  renderAt("/search?speaker=藤井比早之");
+
+  const heading = await screen.findByRole("heading", {
+    level: 1,
+    name: "発言者：藤井比早之",
+  });
+  expect(await screen.findByText("3,645 件の発言")).toBeInTheDocument();
+  const header = heading.closest("section");
+  if (header === null) throw new Error("上部がない");
+  // 会派や役職は、各カードにだけ出す
+  expect(header).toHaveTextContent(/^発言者発言者：藤井比早之3,645 件の発言$/);
+});

@@ -117,3 +117,22 @@ test("[2301] 「もっと見る」を押すと続きの発言が末尾に足さ�
   await expect(page.getByRole("button", { name: "もっと見る" })).toHaveCount(0);
   await expect(list.getByRole("listitem").nth(20)).toBeFocused();
 });
+
+test("[2401] 発言カードの発言者名を押すと、見出しが「発言者：<名前>」の検索結果へ移る", async ({
+  page,
+}) => {
+  await page.goto("./search?theme=prices");
+
+  const list = page.getByRole("list", { name: "物価・賃金の発言" });
+  const speakerLink = list.getByRole("link", { name: "藤井比早之" }).first();
+  await speakerLink.click();
+
+  await expect(page).toHaveURL(/\/search\?speaker=/);
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { level: 1, name: "発言者：藤井比早之" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "藤井比早之の発言" }).getByRole("article"),
+  ).toHaveCount(3);
+});
