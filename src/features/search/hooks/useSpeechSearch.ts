@@ -2,11 +2,19 @@ import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
 
 import { CACHE_POLICY } from "@/hooks/useKokkaiApi";
 import { fetchSpeeches, type KokkaiQuery } from "@/lib/kokkaiClient";
-import type { SearchQuery } from "@/lib/searchParams";
+import {
+  DEFAULT_FILTER,
+  type SearchFilter,
+  type SearchQuery,
+  toFilterQuery,
+} from "@/lib/searchParams";
 import { THEMES } from "@/lib/themes";
 import type { Page, Speech } from "@/types/kokkai";
 
-type UseSpeechSearch = (params: SearchQuery) => {
+type UseSpeechSearch = (
+  params: SearchQuery,
+  filter?: SearchFilter,
+) => {
   data?: Page<Speech>;
   isPending: boolean;
   error: Error | null;
@@ -53,8 +61,12 @@ const mergePages = ({ pages }: InfiniteData<Page<Speech>>): Page<Speech> => {
 
 // 発言 API は新しい順に返すため、並べ替えずに使う。
 // 保存した結果の形が1回分の Page から変わったため、古い保存と混ざらないよう queryKey を分ける
-export const useSpeechSearch: UseSpeechSearch = (params) => {
-  const query = toQuery(params);
+export const useSpeechSearch: UseSpeechSearch = (
+  params,
+  filter = DEFAULT_FILTER,
+) => {
+  // 期間の開始日は日付で決まるため、同じ日のうちは同じ queryKey になる
+  const query = { ...toQuery(params), ...toFilterQuery(filter, new Date()) };
   const {
     data,
     isPending,

@@ -1,6 +1,13 @@
 import { expect, it } from "vitest";
 
-import { parseSearchParams, toSearchParams } from "./searchParams";
+import {
+  DEFAULT_FILTER,
+  parseSearchFilter,
+  parseSearchParams,
+  toFilterParams,
+  toFilterQuery,
+  toSearchParams,
+} from "./searchParams";
 
 it("[2201] 検索語は前後の空白を除いて、URL の q に入れる", () => {
   expect(toSearchParams({ kind: "keyword", q: "  奨学金 " })).toEqual({
@@ -42,4 +49,66 @@ it("[2201] 読んだ条件を URL に戻すと、同じ条件になる", () => {
   ] as const) {
     expect(parseSearchParams(toSearchParams(query))).toEqual(query);
   }
+});
+
+it("[2502] URL に絞り込みがなければ、期間と院はすべて、会議名は空にする", () => {
+  expect(parseSearchFilter({ q: "物価" })).toEqual(DEFAULT_FILTER);
+  expect(DEFAULT_FILTER).toEqual({ period: "all", house: "all", meeting: "" });
+});
+
+it("[2502] URL の period、house、meeting を絞り込みとして読む。会議名は前後の空白を除く", () => {
+  expect(
+    parseSearchFilter({
+      period: "3months",
+      house: "衆議院",
+      meeting: " 総務委員会 ",
+    }),
+  ).toEqual({ period: "3months", house: "衆議院", meeting: "総務委員会" });
+});
+
+it("[2502] 絞り込みを URL に書くとき、すべてと空の条件は消す", () => {
+  expect(toFilterParams(DEFAULT_FILTER)).toEqual({
+    period: undefined,
+    house: undefined,
+    meeting: undefined,
+  });
+  expect(
+    toFilterParams({
+      period: "1year",
+      house: "参議院",
+      meeting: " 予算委員会 ",
+    }),
+  ).toEqual({ period: "1year", house: "参議院", meeting: "予算委員会" });
+});
+
+it("[2501] 期間は今日から数えた開始日にし、終わりの日は付けない", () => {
+  const today = new Date(2026, 9, 29);
+  expect(
+    toFilterQuery({ ...DEFAULT_FILTER, period: "3months" }, today),
+  ).toEqual({
+    from: "2026-07-29",
+  });
+  expect(toFilterQuery({ ...DEFAULT_FILTER, period: "1year" }, today)).toEqual({
+    from: "2025-10-29",
+  });
+});
+
+it("[2501] 月の日数が足りないときは、その月の末日から数える", () => {
+  expect(
+    toFilterQuery(
+      { ...DEFAULT_FILTER, period: "3months" },
+      new Date(2026, 4, 31),
+    ),
+  ).toEqual({ from: "2026-02-28" });
+});
+
+it("[2501] 院がすべてのときは nameOfHouse を付けず、両院も結果に含める", () => {
+  const today = new Date(2026, 9, 29);
+  expect(toFilterQuery(DEFAULT_FILTER, today)).toEqual({});
+  expect(
+    toFilterQuery(
+      { period: "all", house: "衆議院", meeting: "総務委員会" },
+      today,
+    ),
+  ).toEqual({ nameOfHouse: "衆議院", nameOfMeeting: "総務委員会" });
 });

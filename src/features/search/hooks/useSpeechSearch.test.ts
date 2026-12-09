@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { useSpeechSearch } from "@/features/search/hooks/useSpeechSearch";
 import { server } from "@/mocks/server";
@@ -219,4 +219,36 @@ it("[2301] 続きの取得に失敗しても、取得済みの発言を残し、
   });
   expect(result.current.error).toBeNull();
   expect(result.current.data?.items).toHaveLength(20);
+});
+
+it("[2501] 絞り込みの期間、院、会議名を、from、nameOfHouse、nameOfMeeting にして取得する", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 29) });
+  const requests: URL[] = [];
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      requests.push(new URL(request.url));
+      return HttpResponse.json(speechSuccess);
+    }),
+  );
+
+  const { result } = renderHook(
+    () =>
+      useSpeechSearch(
+        { kind: "keyword", q: "物価" },
+        { period: "3months", house: "衆議院", meeting: "総務委員会" },
+      ),
+    { wrapper: createWrapper() },
+  );
+  await waitFor(() => {
+    expect(result.current.isPending).toBe(false);
+  });
+  vi.useRealTimers();
+  expect(Object.fromEntries(requests[0]?.searchParams ?? [])).toEqual({
+    any: "物価",
+    from: "2026-07-29",
+    nameOfHouse: "衆議院",
+    nameOfMeeting: "総務委員会",
+    maximumRecords: "20",
+    recordPacking: "json",
+  });
 });

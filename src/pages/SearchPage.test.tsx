@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { createQueryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
@@ -317,6 +317,84 @@ it("[2402] 発言者名の検索結果の上部には、発言者のプロフィ
   expect(await screen.findByText("3,645 件の発言")).toBeInTheDocument();
   const header = heading.closest("section");
   if (header === null) throw new Error("上部がない");
-  // 会派や役職は、各カードにだけ出す
-  expect(header).toHaveTextContent(/^発言者発言者：藤井比早之3,645 件の発言$/);
+  // 絞り込みの操作を除いて見る。会派や役職は、各カードにだけ出す
+  const content = header.cloneNode(true) as HTMLElement;
+  content.querySelector("details")?.remove();
+  expect(content).toHaveTextContent(/^発言者発言者：藤井比早之3,645 件の発言$/);
+});
+
+it("[2501] 絞り込みの院を選ぶと、その院の発言で取り直す。すべてのときは院を付けない", async () => {
+  const requests: URL[] = [];
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      requests.push(new URL(request.url));
+      return HttpResponse.json(twentyRecords);
+    }),
+  );
+  renderAt("/search?theme=prices");
+
+  await screen.findByRole("list", { name: "物価・賃金の発言" });
+  expect(requests[0]?.searchParams.has("nameOfHouse")).toBe(false);
+
+  fireEvent.click(screen.getByText("絞り込み（期間、院、会議名）"));
+  fireEvent.change(screen.getByRole("combobox", { name: "院" }), {
+    target: { value: "衆議院" },
+  });
+
+  await waitFor(() => {
+    expect(requests.at(-1)?.searchParams.get("nameOfHouse")).toBe("衆議院");
+  });
+  expect(requests.at(-1)?.searchParams.get("any")).toBe("物価");
+});
+
+it("[2502] URL の絞り込みの条件で取得し、絞り込みに条件と期間を表示する", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 29) });
+  const requests: URL[] = [];
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      requests.push(new URL(request.url));
+      return HttpResponse.json(twentyRecords);
+    }),
+  );
+  renderAt("/search?q=物価&period=3months&house=参議院&meeting=予算委員会");
+
+  expect(
+    await screen.findByText("直近3か月 ・ 3,645 件の発言"),
+  ).toBeInTheDocument();
+  vi.useRealTimers();
+  expect(Object.fromEntries(requests[0]?.searchParams ?? [])).toMatchObject({
+    any: "物価",
+    from: "2026-07-29",
+    nameOfHouse: "参議院",
+    nameOfMeeting: "予算委員会",
+  });
+  expect(screen.getByRole("combobox", { name: "期間" })).toHaveValue("3months");
+  expect(screen.getByRole("combobox", { name: "院" })).toHaveValue("参議院");
+  expect(screen.getByRole("searchbox", { name: "会議名" })).toHaveValue(
+    "予算委員会",
+  );
+});
+
+it("[2501] 発言者名の検索結果も、会議名で絞り込める", async () => {
+  const requests: URL[] = [];
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      requests.push(new URL(request.url));
+      return HttpResponse.json(twentyRecords);
+    }),
+  );
+  renderAt("/search?speaker=藤井比早之");
+
+  await screen.findByRole("list", { name: "藤井比早之の発言" });
+  fireEvent.click(screen.getByText("絞り込み（期間、院、会議名）"));
+  const meeting = screen.getByRole("searchbox", { name: "会議名" });
+  fireEvent.change(meeting, { target: { value: "総務委員会" } });
+  fireEvent.submit(meeting);
+
+  await waitFor(() => {
+    expect(requests.at(-1)?.searchParams.get("nameOfMeeting")).toBe(
+      "総務委員会",
+    );
+  });
+  expect(requests.at(-1)?.searchParams.get("speaker")).toBe("藤井比早之");
 });
