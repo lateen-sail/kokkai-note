@@ -1,11 +1,14 @@
 import "fake-indexeddb/auto";
 
 import { type QueryClient, useQuery } from "@tanstack/react-query";
-import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import {
+  type AsyncStorage,
+  PersistQueryClientProvider,
+} from "@tanstack/react-query-persist-client";
 import { render, screen, waitFor } from "@testing-library/react";
 import { clear, get, set } from "idb-keyval";
 import { http, HttpResponse } from "msw";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import { fetchSpeeches } from "@/lib/kokkaiClient";
 import { createQueryClient } from "@/lib/queryClient";
@@ -46,11 +49,14 @@ function FirstSpeaker() {
   return <p>{data?.items[0]?.speaker ?? "読み込み中"}</p>;
 }
 
-const renderWithPersist = (queryClient: QueryClient) =>
+const renderWithPersist = (
+  queryClient: QueryClient,
+  persistOptions = createPersistOptions(),
+) =>
   render(
     <PersistQueryClientProvider
       client={queryClient}
-      persistOptions={createPersistOptions()}
+      persistOptions={persistOptions}
     >
       <FirstSpeaker />
     </PersistQueryClientProvider>,
@@ -288,3 +294,99 @@ it("[5603] 一度も成功していない取得は、失敗の結果を保存し
     { timeout: PERSIST_WAIT_MS },
   );
 });
+
+// 復元を待つ上限の時間より長く待つ
+const RESTORE_WAIT_MS = 4000;
+const SAVED_SPEAKER = "保存した発言者";
+
+const neverSettle = () => new Promise<never>(() => undefined);
+
+const toSavedSpeech = (buster: string): string =>
+  JSON.stringify({
+    buster,
+    timestamp: Date.now(),
+    clientState: {
+      mutations: [],
+      queries: [
+        {
+          queryKey: ["speeches", { any: "物価" }],
+          queryHash: JSON.stringify(["speeches", { any: "物価" }]),
+          state: {
+            status: "success",
+            fetchStatus: "idle",
+            data: { total: 1, items: [{ speaker: SAVED_SPEAKER }] },
+            dataUpdatedAt: Date.now(),
+          },
+        },
+      ],
+    },
+  });
+
+const createStorage = (overrides: Partial<AsyncStorage>): AsyncStorage => ({
+  getItem: () => Promise.resolve(undefined),
+  setItem: () => Promise.resolve(),
+  removeItem: () => Promise.resolve(),
+  ...overrides,
+});
+
+it("[5701] 保存先が読み込みに応答しなくても、上限の時間の後に API から取得して表示し、前の保存を上書きしない", async () => {
+  const setItem = vi.fn(() => Promise.resolve());
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(speechSuccess)));
+  const queryClient = createQueryClient();
+  const persistOptions = createPersistOptions({
+    storage: createStorage({ getItem: neverSettle, setItem }),
+  });
+  renderWithPersist(queryClient, persistOptions);
+
+  expect(screen.getByText("読み込み中")).toBeInTheDocument();
+  expect(
+    await screen.findByText("藤井比早之", {}, { timeout: RESTORE_WAIT_MS }),
+  ).toBeInTheDocument();
+
+  await persistOptions.persister.persistClient({
+    buster: PERSIST_BUSTER,
+    timestamp: Date.now(),
+    clientState: { mutations: [], queries: [] },
+  });
+  expect(setItem).not.toHaveBeenCalled();
+}, 10_000);
+
+it("[5701] 前の版の結果の破棄に応答しなくても、上限の時間の後に API から取得して表示する", async () => {
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(speechSuccess)));
+  renderWithPersist(
+    createQueryClient(),
+    createPersistOptions({
+      storage: createStorage({
+        getItem: () => Promise.resolve(toSavedSpeech(`${PERSIST_BUSTER}-old`)),
+        removeItem: neverSettle,
+      }),
+    }),
+  );
+
+  expect(
+    await screen.findByText("藤井比早之", {}, { timeout: RESTORE_WAIT_MS }),
+  ).toBeInTheDocument();
+}, 10_000);
+
+it("[5702] 上限の時間の中で遅れて応答すれば、API を呼ばずに保存した結果から表示する", async () => {
+  const handleRequest = vi.fn(() => HttpResponse.json(speechSuccess));
+  server.use(http.get(SPEECH_ENDPOINT, handleRequest));
+  renderWithPersist(
+    createQueryClient(),
+    createPersistOptions({
+      storage: createStorage({
+        getItem: () =>
+          new Promise((resolve) => {
+            setTimeout(() => {
+              resolve(toSavedSpeech(PERSIST_BUSTER));
+            }, 500);
+          }),
+      }),
+    }),
+  );
+
+  expect(
+    await screen.findByText(SAVED_SPEAKER, {}, { timeout: RESTORE_WAIT_MS }),
+  ).toBeInTheDocument();
+  expect(handleRequest).not.toHaveBeenCalled();
+}, 10_000);
