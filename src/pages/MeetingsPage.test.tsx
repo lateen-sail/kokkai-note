@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 
@@ -25,9 +25,12 @@ const STORED_MEETING: MeetingSummary = {
   speechCount: 3,
 };
 
-const renderMeetings = (queryClient = createQueryClient()) => {
+const renderMeetings = (
+  queryClient = createQueryClient(),
+  url = "/meetings",
+) => {
   const router = createAppRouter({
-    history: createMemoryHistory({ initialEntries: ["/meetings"] }),
+    history: createMemoryHistory({ initialEntries: [url] }),
   });
   render(
     <QueryClientProvider client={queryClient}>
@@ -116,4 +119,57 @@ it("[2601] 保存した会議の取り直しに失敗すると、取得失敗の
   expect(
     screen.getByRole("link", { name: /保存した委員会/ }),
   ).toBeInTheDocument();
+});
+
+it("[2701] チップを選ぶと一覧を絞り込み、条件を URL に残す。すべてを選ぶと URL から消す", async () => {
+  server.use(http.get(ENDPOINT, () => HttpResponse.json(success)));
+  const router = renderMeetings();
+  expect(await screen.findAllByRole("heading", { level: 2 })).toHaveLength(3);
+
+  fireEvent.click(screen.getByRole("button", { name: "参議院" }));
+
+  await waitFor(() => {
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
+  });
+  expect(screen.getByText("1 件の会議")).toBeInTheDocument();
+  expect(router.state.location.search).toEqual({ filter: "参議院" });
+
+  fireEvent.click(screen.getByRole("button", { name: "すべて" }));
+
+  await waitFor(() => {
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(3);
+  });
+  expect(router.state.location.search).toEqual({});
+});
+
+it("[2701] URL の条件で、初めから絞り込む", async () => {
+  server.use(http.get(ENDPOINT, () => HttpResponse.json(success)));
+  renderMeetings(createQueryClient(), "/meetings?filter=衆議院");
+
+  expect(await screen.findAllByRole("heading", { level: 2 })).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "衆議院" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+it("[2701] URL の条件が知らない値なら、すべてを表示する", async () => {
+  server.use(http.get(ENDPOINT, () => HttpResponse.json(success)));
+  renderMeetings(createQueryClient(), "/meetings?filter=unknown");
+
+  expect(await screen.findAllByRole("heading", { level: 2 })).toHaveLength(3);
+  expect(screen.getByRole("button", { name: "すべて" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+it("[2701] 条件に合う会議がないと、条件を変えるよう伝える", async () => {
+  server.use(http.get(ENDPOINT, () => HttpResponse.json(success)));
+  renderMeetings(createQueryClient(), "/meetings?filter=plenary");
+
+  expect(
+    await screen.findByText("条件に合う会議はありません"),
+  ).toBeInTheDocument();
+  expect(screen.getByText("絞り込みを変えてください")).toBeInTheDocument();
 });
