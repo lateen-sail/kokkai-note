@@ -81,9 +81,10 @@ export const useSpeechSearch: UseSpeechSearch = (
     queryKey: ["speechPages", query],
     queryFn: ({ pageParam }) =>
       fetchSpeeches(
-        pageParam === undefined ? query : { ...query, startRecord: pageParam },
+        pageParam === null ? query : { ...query, startRecord: pageParam },
       ),
-    initialPageParam: undefined as number | undefined,
+    // undefined は保存の JSON で null に変わり、取り直しの条件に入ってしまうため、初めから null にする
+    initialPageParam: null as number | null,
     getNextPageParam: (lastPage) => lastPage.nextPosition,
     select: mergePages,
     staleTime: CACHE_POLICY.speechSearch.staleTimeMs,
