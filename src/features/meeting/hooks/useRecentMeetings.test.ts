@@ -31,7 +31,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("[2601] 直近30日の会議を取得し、開催日の新しい順に並べる", async () => {
+it("[2601] 直近60日の会議を取得し、開催日の新しい順に並べる", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 29, 0, 30) });
   const requests: URL[] = [];
   server.use(
@@ -61,7 +61,7 @@ it("[2601] 直近30日の会議を取得し、開催日の新しい順に並べ�
   });
   expect(requests).toHaveLength(1);
   expect(Object.fromEntries(requests[0]?.searchParams ?? [])).toEqual({
-    from: "2026-09-29",
+    from: "2026-08-30",
     maximumRecords: "100",
     recordPacking: "json",
   });

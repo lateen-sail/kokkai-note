@@ -21,7 +21,7 @@ export function MeetingsPage() {
           最近の会議
         </h1>
         <p className="mb-6 text-body-sm text-muted-foreground">
-          直近30日に開かれた会議の会議録を、開催日の新しい順に並べています。
+          直近60日に開かれた会議の会議録を、開催日の新しい順に並べています。
         </p>
         <MeetingFilters value={filter} onChange={onFilterChange} />
       </section>

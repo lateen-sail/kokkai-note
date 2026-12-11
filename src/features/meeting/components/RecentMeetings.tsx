@@ -31,7 +31,7 @@ function FilteredMeetings({ meetings, filter }: FilteredMeetingsProps) {
     return (
       <EmptyMessage
         title="表示できる会議はありません"
-        description="直近30日に開かれた会議の会議録は、まだ公開されていません"
+        description="直近60日に開かれた会議の会議録は、まだ公開されていません"
       />
     );
   }

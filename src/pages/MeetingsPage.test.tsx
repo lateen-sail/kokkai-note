@@ -43,7 +43,7 @@ const renderMeetings = (
 // 1日を過ぎた、保存から復元した会議を持つ QueryClient
 const createStaleQueryClient = () => {
   const queryClient = createQueryClient();
-  queryClient.setQueryData(["recentMeetings"], [STORED_MEETING], {
+  queryClient.setQueryData(["recentMeetings", { days: 60 }], [STORED_MEETING], {
     updatedAt: Date.now() - 2 * 24 * 60 * 60 * 1000,
   });
   return queryClient;
