@@ -132,6 +132,7 @@ export function SpeechCard({
         <Link
           to="/meetings/$meetingId"
           params={{ meetingId: speech.meetingId }}
+          search={theme ? { theme: theme.id } : {}}
           aria-label={`${speech.meetingName}の会議を開く`}
           className={MEETING_LINK_CLASS}
         >
