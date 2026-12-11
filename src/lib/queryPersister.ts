@@ -40,6 +40,37 @@ const indexedDbStorage: AsyncStorage = {
   removeItem: del,
 };
 
+// 保存先の応答を待つ上限の時間。通常の復元は妨げず、応答がないときも長く待たせない長さにする
+const STORAGE_TIMEOUT_MS = 2000;
+
+// 保存先が応答しないと、ライブラリは復元を待ち続け、API を呼ばない。読み込みと破棄を上限の時間であきらめる。
+// あきらめた後に保存すると、読めなかった前の結果を上書きして消すため、開き直すまで保存しない
+const createTimeoutStorage = (storage: AsyncStorage): AsyncStorage => {
+  let hasTimedOut = false;
+  const withTimeout = async <T>(
+    task: T | Promise<T>,
+  ): Promise<T | undefined> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => {
+        hasTimedOut = true;
+        resolve(undefined);
+      }, STORAGE_TIMEOUT_MS);
+    });
+    try {
+      return await Promise.race([task, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  return {
+    getItem: (key) => withTimeout(storage.getItem(key)),
+    setItem: (key, value) =>
+      hasTimedOut ? undefined : storage.setItem(key, value),
+    removeItem: (key) => withTimeout(storage.removeItem(key)),
+  };
+};
+
 // 失敗の状態のまま保存すると、開き直したときに失敗の表示から始まるため、前の成功の状態に戻して保存する。
 // 取得時刻（dataUpdatedAt）は前の成功のままのため、開き直すと期限切れとして取り直す
 const serializeLastSuccess = (client: PersistedClient): string =>
@@ -93,7 +124,7 @@ export const createPersistOptions = ({
   "queryClient"
 > => ({
   persister: createAsyncStoragePersister({
-    storage,
+    storage: storage === null ? null : createTimeoutStorage(storage),
     key: PERSIST_OPTIONS.key,
     serialize: serializeLastSuccess,
     deserialize: deserializeWithoutExpired,
