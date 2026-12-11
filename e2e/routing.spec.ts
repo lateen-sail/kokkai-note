@@ -4,7 +4,10 @@ const PAGES = [
   { path: "./", heading: "国会ノート" },
   { path: "./search?q=物価", heading: "物価" },
   { path: "./meetings", heading: "最近の会議" },
-  { path: "./meetings/122204024X00720261106", heading: "会議" },
+  {
+    path: "./meetings/122204024X00720261106",
+    heading: "衆議院 議院運営委員会",
+  },
   { path: "./about", heading: "このアプリについて" },
 ];
 

@@ -11,7 +11,7 @@ test("[2602] 最近の会議で会議を選ぶと、会議の画面へ移る", a
     /\/kokkai-note\/meetings\/122204024X00720261106$/,
   );
   await expect(
-    page.getByRole("heading", { level: 1, name: "会議" }),
+    page.getByRole("heading", { level: 1, name: "衆議院 議院運営委員会" }),
   ).toBeVisible();
 });
 

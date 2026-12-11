@@ -149,7 +149,7 @@ const toSpeech = (record: SpeechRecord): Speech => ({
 
 const toMeetingFields = (
   record: MeetingListRecord | MeetingRecord,
-): Omit<Meeting, "speeches"> => ({
+): Omit<Meeting, "session" | "speeches"> => ({
   id: record.issueID,
   house: record.nameOfHouse,
   name: record.nameOfMeeting,
@@ -166,6 +166,7 @@ const toMeetingSummary = (record: MeetingListRecord): MeetingSummary => ({
 // meeting の発言には会議の項目が付かないため、会議の項目から写す
 const toMeeting = (record: MeetingRecord): Meeting => ({
   ...toMeetingFields(record),
+  session: record.session,
   speeches: record.speechRecord
     .filter(isSpeech)
     .map((speech) =>

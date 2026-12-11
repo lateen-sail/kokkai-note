@@ -24,7 +24,10 @@ for (const { url, heading } of [
   // 検索語があると、検索語を見出しにする（#22）
   { url: "/search?q=物価", heading: "物価" },
   { url: "/meetings", heading: "最近の会議" },
-  { url: "/meetings/122204024X00720261106", heading: "会議" },
+  {
+    url: "/meetings/122204024X00720261106",
+    heading: "衆議院 議院運営委員会",
+  },
   { url: "/about", heading: "このアプリについて" },
 ]) {
   it(`[1501] ${url} で、${heading}の画面を表示する`, async () => {
@@ -39,7 +42,10 @@ for (const { url, heading } of [
 it("[1501] 会議のURLの会議のIDを、ルートのパラメータで受け取る", async () => {
   const router = renderAt("/meetings/122204024X00720261106");
 
-  await screen.findByRole("heading", { level: 1, name: "会議" });
+  await screen.findByRole("heading", {
+    level: 1,
+    name: "衆議院 議院運営委員会",
+  });
   expect(router.state.matches.at(-1)?.params).toEqual({
     meetingId: "122204024X00720261106",
   });
