@@ -35,3 +35,31 @@ test("[2601] モバイルの幅でも、会議の一覧が横にはみ出さな�
     expect(box.x + box.width).toBeLessThanOrEqual(VIEWPORT_WIDTH);
   }
 });
+
+test("[2702] 選んでいるチップを、ネイビーの面に白い文字で示す", async ({
+  page,
+}) => {
+  await page.goto("./meetings");
+  const chip = page.getByRole("button", { name: "参議院" });
+
+  await chip.click();
+
+  await expect(chip).toHaveCSS("background-color", "rgb(35, 57, 91)");
+  await expect(chip).toHaveCSS("color", "rgb(255, 255, 255)");
+});
+
+test("[2701] 絞り込みの条件は、再読み込みしても保つ", async ({ page }) => {
+  await page.goto("./meetings");
+  await page.getByRole("button", { name: "参議院" }).click();
+  await expect(page).toHaveURL(/\/kokkai-note\/meetings\?filter=/);
+
+  await page.reload();
+
+  await expect(page.getByRole("button", { name: "参議院" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "10/28 水曜日",
+  ]);
+});
