@@ -44,6 +44,7 @@ const meetingSpeechRecordSchema = speechRecordSchema.omit({
 
 const meetingRecordSchema = z.object({
   ...meetingFields,
+  session: z.number(),
   speechRecord: z.array(meetingSpeechRecordSchema),
 });
 

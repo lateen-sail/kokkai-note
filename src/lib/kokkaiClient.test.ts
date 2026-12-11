@@ -68,6 +68,7 @@ const MEMBER_SPEECH = {
 const MEETING_FIELDS = {
   issueID: "122124293X00220260715",
   imageKind: "会議録",
+  session: 221,
   nameOfHouse: "両院",
   nameOfMeeting: "国家基本政策委員会合同審査会",
   issue: "第2号",
@@ -288,6 +289,7 @@ describe("fetchMeeting", () => {
       id: "122124293X00220260715",
       house: "両院",
       name: "国家基本政策委員会合同審査会",
+      session: 221,
       issue: "第2号",
       date: "2026-07-15",
       url: "https://kokkai.ndl.go.jp/txt/122124293X00220260715",

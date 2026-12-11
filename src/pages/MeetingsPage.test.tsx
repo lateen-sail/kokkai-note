@@ -69,7 +69,10 @@ it("[2602] 会議を選ぶと、会議の画面へ移る", async () => {
   );
 
   expect(
-    await screen.findByRole("heading", { level: 1, name: "会議" }),
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "衆議院 議院運営委員会",
+    }),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe(
     "/meetings/122204024X00720261106",

@@ -20,13 +20,15 @@ export type Meeting = {
   id: string;
   house: House;
   name: string;
+  // 国会の回次。「第222回国会」の222
+  session: number;
   issue: string;
   date: string;
   url: string;
   speeches: Speech[];
 };
 
-export type MeetingSummary = Omit<Meeting, "speeches"> & {
+export type MeetingSummary = Omit<Meeting, "session" | "speeches"> & {
   speechCount: number;
 };
 
