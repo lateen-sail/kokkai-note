@@ -22,6 +22,7 @@ const PAGES: VrtPage[] = [
     name: "meeting",
     path: "./meetings/122204024X00720261106",
   },
+  { taskId: "3403", name: "about", path: "./about" },
 ];
 
 // 3秒ずつ空けて順に取得するため、ホームの発言数がそろうまで40秒ほどかかる
