@@ -20,7 +20,7 @@ const renderAt = (url: string) => {
 };
 
 for (const { url, heading } of [
-  { url: "/", heading: "国会ノート" },
+  { url: "/", heading: "どのテーマから読む？" },
   // 検索語があると、検索語を見出しにする（#22）
   { url: "/search?q=物価", heading: "物価" },
   { url: "/meetings", heading: "最近の会議" },

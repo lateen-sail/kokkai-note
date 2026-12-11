@@ -16,7 +16,7 @@ test("[1802] APIの取得に失敗すると、その場所だけに取得失敗�
     latest.getByRole("button", { name: "再読み込みする" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { level: 1, name: "国会ノート" }),
+    page.getByRole("heading", { level: 1, name: "どのテーマから読む？" }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "国会ノート" })).toBeVisible();
 });
@@ -33,8 +33,10 @@ test("[1803] 再読み込みのボタンを押すと、その部分だけを取�
   await mockApi("speech", "success");
   const requests: string[] = [];
   page.on("request", (request) => {
-    // 最新の開催日のための会議の一覧の取得は、失敗とは別に続くため数えない
-    if (request.url().includes("/api/speech?")) requests.push(request.url());
+    // 会議の一覧と、テーマの発言数（from がある）の取得は、失敗とは別に続くため数えない
+    const { pathname, searchParams } = new URL(request.url());
+    if (pathname === "/api/speech" && !searchParams.has("from"))
+      requests.push(request.url());
   });
   await latest.getByRole("button", { name: "再読み込みする" }).click();
 

@@ -1,7 +1,7 @@
 import { expect, test } from "./support/test";
 
 const PAGES = [
-  { path: "./", heading: "国会ノート" },
+  { path: "./", heading: "どのテーマから読む？" },
   { path: "./search?q=物価", heading: "物価" },
   { path: "./meetings", heading: "最近の会議" },
   {
@@ -37,6 +37,6 @@ test("[1503] 知らないURLでは、見つからない画面からホームに�
 
   await expect(page).toHaveURL(/\/kokkai-note\/$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "国会ノート" }),
+    page.getByRole("heading", { level: 1, name: "どのテーマから読む？" }),
   ).toBeVisible();
 });
