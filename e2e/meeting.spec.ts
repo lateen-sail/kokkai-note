@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 
+import meetingSuccess from "../fixtures/kokkai/meeting/success.json" with { type: "json" };
 import { expect, test } from "./support/test";
 
 const MEETING_URL = "./meetings/122204024X00720261106";
@@ -77,4 +78,37 @@ test("[3002] 会議の画面は WCAG 2.2 AA を満たす @a11y", async ({ page }
     .analyze();
 
   expect(results.violations).toEqual([]);
+});
+
+test("[3101] テーマの検索結果から会議を開くと、そのテーマの発言だけを表示し、すべての発言に戻せる", async ({
+  page,
+}) => {
+  // 見本の会議にはテーマの語がないため、1つの発言にだけ足す
+  await page.route("https://kokkai.ndl.go.jp/api/meeting?*", async (route) => {
+    const body = JSON.stringify(meetingSuccess).replace(
+      "○築山事務総長　",
+      "○築山事務総長　物価について、",
+    );
+    await route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      contentType: "application/json",
+      body,
+    });
+  });
+  await page.goto("./search?theme=prices");
+  await page
+    .getByRole("link", { name: /の会議を開く$/ })
+    .first()
+    .click();
+
+  await expect(page).toHaveURL(/\/meetings\/[^/]+\?theme=prices$/);
+  const speeches = page.locator("li[data-role]");
+  await expect(speeches).toHaveCount(1);
+  await expect(speeches.locator("mark")).toHaveText(["物価"]);
+
+  await page.reload();
+  await expect(speeches).toHaveCount(1);
+
+  await page.getByRole("button", { name: "すべての発言" }).click();
+  await expect(speeches).toHaveCount(10);
 });

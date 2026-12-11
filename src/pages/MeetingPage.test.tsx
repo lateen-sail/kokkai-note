@@ -1,6 +1,13 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 
@@ -14,10 +21,10 @@ import meetingSuccess from "../../fixtures/kokkai/meeting/success.json";
 const ENDPOINT = "https://kokkai.example.test/api/meeting";
 const MEETING_ID = "122204024X00720261106";
 
-const renderMeeting = (queryClient = createQueryClient()) => {
+const renderMeeting = (queryClient = createQueryClient(), search = "") => {
   const router = createAppRouter({
     history: createMemoryHistory({
-      initialEntries: [`/meetings/${MEETING_ID}`],
+      initialEntries: [`/meetings/${MEETING_ID}${search}`],
     }),
   });
   render(
@@ -25,7 +32,36 @@ const renderMeeting = (queryClient = createQueryClient()) => {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 };
+
+// 1番目と4番目の発言に「物価」、2番目の発言に「年金」を入れた応答
+const respondWithThemes = () => {
+  const words = new Map([
+    [1, "物価について伺います。"],
+    [2, "年金について伺います。"],
+    [4, "物価についてお答えします。"],
+  ]);
+  server.use(
+    http.get(ENDPOINT, () =>
+      HttpResponse.json({
+        ...meetingSuccess,
+        meetingRecord: meetingSuccess.meetingRecord.map((record) => ({
+          ...record,
+          speechRecord: record.speechRecord.map((speech) => ({
+            ...speech,
+            speech: words.get(speech.speechOrder) ?? "休憩します。",
+          })),
+        })),
+      }),
+    ),
+  );
+};
+
+const findSpeeches = async () =>
+  within(await screen.findByRole("list", { name: "発言" }))
+    .getAllByRole("listitem")
+    .filter((item) => item.dataset.role !== undefined);
 
 it("[3001] 会議の日付、回次、号、院、会議名、発言数を表示する", async () => {
   renderMeeting();
@@ -119,4 +155,55 @@ it("[3001] 保存した会議の取り直しに失敗すると、取得失敗の
   expect(
     screen.getByRole("heading", { level: 1, name: "参議院 保存した委員会" }),
   ).toBeInTheDocument();
+});
+
+it("[3101] テーマのチップを選ぶと、その語を含む発言だけを表示し、条件を URL に残す", async () => {
+  respondWithThemes();
+  const router = renderMeeting();
+  expect(await findSpeeches()).toHaveLength(10);
+  expect(screen.getAllByRole("button", { name: / だけ$/ })).toHaveLength(2);
+
+  fireEvent.click(screen.getByRole("button", { name: "物価・賃金 だけ" }));
+
+  await waitFor(async () => {
+    expect(await findSpeeches()).toHaveLength(2);
+  });
+  for (const speech of await findSpeeches()) {
+    expect(speech).toHaveTextContent("物価");
+  }
+  expect(router.state.location.search).toEqual({ theme: "prices" });
+  expect(
+    screen.getByText("発言 10 件のうち、物価・賃金 に関係する 2 件を表示中"),
+  ).toBeInTheDocument();
+  expect(screen.getByText("間の発言 2 件を省略")).toBeInTheDocument();
+});
+
+it("[3102] 「すべての発言」を選ぶと、全発言の表示に戻り、URL から消す", async () => {
+  respondWithThemes();
+  const router = renderMeeting(createQueryClient(), "?theme=prices");
+  expect(await findSpeeches()).toHaveLength(2);
+
+  fireEvent.click(screen.getByRole("button", { name: "すべての発言" }));
+
+  await waitFor(async () => {
+    expect(await findSpeeches()).toHaveLength(10);
+  });
+  expect(router.state.location.search).toEqual({});
+  expect(screen.queryByText(/省略/)).toBeNull();
+});
+
+it("[3101] URL のテーマが知らない値や、発言のないテーマなら、全発言を表示する", async () => {
+  for (const search of ["?theme=unknown", "?theme=disaster"]) {
+    respondWithThemes();
+    renderMeeting(createQueryClient(), search);
+    expect(await findSpeeches()).toHaveLength(10);
+    cleanup();
+  }
+});
+
+it("[3101] 関係するテーマがない会議では、チップを出さない", async () => {
+  renderMeeting();
+
+  expect(await findSpeeches()).toHaveLength(10);
+  expect(screen.queryByRole("group", { name: "テーマの絞り込み" })).toBeNull();
 });

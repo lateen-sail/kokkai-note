@@ -97,3 +97,13 @@ it("[2101] 委員長などの議事進行の発言は「議事進行」と表示
   const card = await screen.findByRole("article");
   expect(within(card).getByText("議事進行")).toBeInTheDocument();
 });
+
+it("[3101] テーマがあるときは、会議のリンクにテーマを付ける", async () => {
+  renderWithProviders(
+    <SpeechCard speech={speech} kind="question" theme={theme} />,
+  );
+
+  expect(
+    await screen.findByRole("link", { name: /の会議を開く$/ }),
+  ).toHaveAttribute("href", `/meetings/${speech.meetingId}?theme=${theme.id}`);
+});

@@ -1,13 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Collapsible } from "@/components/my/display/Collapsible";
+import { Highlight } from "@/components/my/display/Highlight";
 import { SourceLink } from "@/features/meeting/components/SourceLink";
 import { getSpeakerRole, type SpeakerRole } from "@/lib/speakerRole";
+import type { Theme } from "@/lib/themes";
 import type { Speech } from "@/types/kokkai";
 
 type ConversationProps = {
   speeches: Speech[];
+  // 絞り込んでいるテーマ。その語にマーカーを引く
+  theme?: Theme;
 };
 
 type Align = "left" | "right" | "center";
@@ -32,6 +36,9 @@ const ALIGN_CLASSES: Record<Align, string> = {
   right: "ml-auto w-fit max-w-[min(36rem,calc(100%-2rem))]",
   center: "mx-auto w-fit max-w-[36rem]",
 };
+
+// 既定の値を毎回作り直さないよう、外に置く
+const NO_WORDS: string[] = [];
 
 // 見た目の高さは変えず、::after で押せる領域を広げる（DESIGN.md 6-5）
 const SPEAKER_LINK_CLASS =
@@ -58,22 +65,32 @@ function SpeakerName({ speech }: { speech: Speech }) {
   );
 }
 
+type SpeechTextProps = { text: string; lines: number; theme?: Theme };
+
 // 本文は原文のまま、改行も残して出す
-function SpeechText({ text, lines }: { text: string; lines: number }) {
+function SpeechText({ text, lines, theme }: SpeechTextProps) {
   return (
     <Collapsible lines={lines}>
-      <p className="wrap-break-word whitespace-pre-line">{text}</p>
+      <p className="wrap-break-word whitespace-pre-line">
+        <Highlight text={text} words={theme?.words ?? NO_WORDS} theme={theme} />
+      </p>
     </Collapsible>
   );
 }
 
-function ChairSpeech({ speech }: { speech: Speech }) {
+type SpeechProps = { speech: Speech; theme?: Theme };
+
+function ChairSpeech({ speech, theme }: SpeechProps) {
   return (
     <div className="rounded-lg bg-highlight px-4 pt-2 text-caption text-primary">
       <p className="text-center">
         <SpeakerName speech={speech} />
       </p>
-      <SpeechText text={speech.text} lines={CHAIR_COLLAPSED_LINES} />
+      <SpeechText
+        text={speech.text}
+        lines={CHAIR_COLLAPSED_LINES}
+        theme={theme}
+      />
       <p className="text-center">
         <SourceLink href={speech.url} label="原文" />
       </p>
@@ -81,7 +98,11 @@ function ChairSpeech({ speech }: { speech: Speech }) {
   );
 }
 
-function Bubble({ speech, isAnswer }: { speech: Speech; isAnswer: boolean }) {
+function Bubble({
+  speech,
+  theme,
+  isAnswer,
+}: SpeechProps & { isAnswer: boolean }) {
   return (
     <>
       <div
@@ -100,7 +121,7 @@ function Bubble({ speech, isAnswer }: { speech: Speech; isAnswer: boolean }) {
       <div
         className={`rounded-lg border px-5 pt-5 pb-2 text-body-lg shadow-sm ${isAnswer ? "border-transparent bg-secondary" : "border-border bg-background"}`}
       >
-        <SpeechText text={speech.text} lines={COLLAPSED_LINES} />
+        <SpeechText text={speech.text} lines={COLLAPSED_LINES} theme={theme} />
         <p className="text-right">
           <SourceLink href={speech.url} label="原文" />
         </p>
@@ -110,15 +131,15 @@ function Bubble({ speech, isAnswer }: { speech: Speech; isAnswer: boolean }) {
 }
 
 // 発言を会話の形で並べる。質問は左、答弁は右、議事進行は中央に小さく出す（FR-005）
-export function Conversation({ speeches }: ConversationProps) {
+export function Conversation({ speeches, theme }: ConversationProps) {
   const listRef = useRef<HTMLOListElement>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   // 「もっと見る」は最後の続きで消えるため、フォーカスを失わないよう、足した最初の発言へ移す
   useEffect(() => {
     if (visibleCount === PAGE_SIZE) return;
-    const item = listRef.current?.children.item(visibleCount - PAGE_SIZE);
-    if (item instanceof HTMLElement) item.focus();
+    const items = listRef.current?.querySelectorAll<HTMLElement>("[data-role]");
+    items?.item(visibleCount - PAGE_SIZE).focus();
   }, [visibleCount]);
 
   return (
@@ -128,26 +149,40 @@ export function Conversation({ speeches }: ConversationProps) {
         aria-label="発言"
         className="grid grid-cols-1 gap-8 border-t border-input pt-8"
       >
-        {speeches.slice(0, visibleCount).map((speech) => {
+        {speeches.slice(0, visibleCount).map((speech, index) => {
           const role = getSpeakerRole(speech);
           const { label, align } = ROLES[role];
+          // 絞り込むと質問と答弁の間が抜けるため、続いていないことが分かるようにする
+          const previous = speeches[index - 1];
+          const skipped =
+            theme === undefined || previous === undefined
+              ? 0
+              : speech.order - previous.order - 1;
           return (
-            // フォーカスを移した発言が、モバイルの固定したヘッダーに隠れないよう余白を取る
-            <li
-              key={speech.id}
-              tabIndex={-1}
-              data-role={role}
-              data-align={align}
-              className={`scroll-mt-20 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:scroll-mt-3 ${ALIGN_CLASSES[align]}`}
-            >
-              {/* 左右の位置と色だけで区別しないよう、読み上げでも伝える（NFR-015） */}
-              <span className="sr-only">{label}</span>
-              {role === "chair" ? (
-                <ChairSpeech speech={speech} />
-              ) : (
-                <Bubble speech={speech} isAnswer={role === "answer"} />
-              )}
-            </li>
+            <Fragment key={speech.id}>
+              {skipped > 0 ? (
+                <li className="text-center text-caption text-muted-foreground">{`間の発言 ${skipped} 件を省略`}</li>
+              ) : null}
+              {/* フォーカスを移した発言が、モバイルの固定したヘッダーに隠れないよう余白を取る */}
+              <li
+                tabIndex={-1}
+                data-role={role}
+                data-align={align}
+                className={`group scroll-mt-20 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:scroll-mt-3 ${ALIGN_CLASSES[align]}`}
+              >
+                {/* 左右の位置と色だけで区別しないよう、読み上げでも伝える（NFR-015） */}
+                <span className="sr-only">{label}</span>
+                {role === "chair" ? (
+                  <ChairSpeech speech={speech} theme={theme} />
+                ) : (
+                  <Bubble
+                    speech={speech}
+                    theme={theme}
+                    isAnswer={role === "answer"}
+                  />
+                )}
+              </li>
+            </Fragment>
           );
         })}
       </ol>
