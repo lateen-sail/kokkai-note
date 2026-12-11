@@ -35,7 +35,7 @@ it("[2802] 会議の一覧の取得に失敗しても、新しい発言は表示
   server.use(http.get(`${API_BASE}/meeting_list`, () => HttpResponse.error()));
   renderHome();
 
-  expect(await screen.findByText("藤井比早之")).toBeInTheDocument();
+  expect(await screen.findAllByRole("article")).toHaveLength(3);
   expect(screen.queryByText(/最新の会議/)).toBeNull();
 });
 

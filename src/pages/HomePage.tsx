@@ -1,9 +1,10 @@
 import { LatestDateLabel } from "@/components/my/display/LatestDateLabel";
+import { LatestMeetings } from "@/features/meeting/components/LatestMeetings";
 import { useRecentMeetings } from "@/features/meeting/hooks/useRecentMeetings";
-import { LatestSpeech } from "@/features/search/components/LatestSpeech";
+import { LatestSpeeches } from "@/features/search/components/LatestSpeeches";
 import { ThemeTiles } from "@/features/themes/components/ThemeTiles";
 
-// 新しい発言のカードと最近の会議は #33 で足す
+// テーマ、新しい発言、最近の会議への入口になる画面（SCR-001）
 export function HomePage() {
   const { meetings } = useRecentMeetings();
   return (
@@ -18,7 +19,10 @@ export function HomePage() {
         </p>
         <ThemeTiles />
       </section>
-      <LatestSpeech />
+      <div className="grid grid-cols-1 gap-12">
+        <LatestSpeeches />
+        <LatestMeetings />
+      </div>
     </>
   );
 }

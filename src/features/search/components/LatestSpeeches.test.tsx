@@ -1,9 +1,9 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 
-import { LatestSpeech } from "@/features/search/components/LatestSpeech";
+import { LatestSpeeches } from "@/features/search/components/LatestSpeeches";
+import { themeOfDay } from "@/features/search/utils/themeOfDay";
 import { createQueryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { renderWithProviders } from "@/test/render";
@@ -27,20 +27,29 @@ const STORED_SPEECH: Speech = {
   url: "https://kokkai.ndl.go.jp/txt/meeting-1/1",
 };
 
-it("[1101] 新しい発言を、発言者と本文で表示する", async () => {
-  renderWithProviders(<LatestSpeech />);
+it("[3301] 今日のテーマの新しい発言を、発言カードで表示する", async () => {
+  renderWithProviders(<LatestSpeeches />);
 
   expect(
     await screen.findByText("新しい発言を読み込んでいます"),
   ).toBeInTheDocument();
-  expect(await screen.findByText("藤井比早之")).toBeInTheDocument();
-  expect(screen.getByText(/地方創生を担当する/)).toBeInTheDocument();
+  const cards = await screen.findAllByRole("article");
+  // 見本の発言は3件
+  expect(cards).toHaveLength(3);
+  const theme = themeOfDay(new Date());
+  for (const card of cards) {
+    // 本文の一致した語にも同じ文字が出ることがあるため、1つ以上あることを確かめる
+    expect(within(card).getAllByText(theme.name).length).toBeGreaterThan(0);
+  }
+  expect(
+    screen.getByText(`今日は「${theme.name}」の発言です`),
+  ).toBeInTheDocument();
 });
 
 it("[1101] 取得に失敗すると、読み込めなかったことを表示する", async () => {
   server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
 
-  renderWithProviders(<LatestSpeech />);
+  renderWithProviders(<LatestSpeeches />);
 
   expect(
     await screen.findByText(/新しい発言を読み込めませんでした/),
@@ -50,7 +59,7 @@ it("[1101] 取得に失敗すると、読み込めなかったことを表示す
 it("[1802] 取得に失敗すると、新しい発言の場所に取得失敗の表示を出す", async () => {
   server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
 
-  renderWithProviders(<LatestSpeech />);
+  renderWithProviders(<LatestSpeeches />);
 
   const region = await screen.findByRole("region", { name: "新しい発言" });
   expect(await within(region).findByRole("alert")).toHaveTextContent(
@@ -74,7 +83,7 @@ it("[1803] 再読み込みのボタンを押すと、新しい発言だけを取
     }),
   );
 
-  renderWithProviders(<LatestSpeech />);
+  renderWithProviders(<LatestSpeeches />);
 
   fireEvent.click(
     await screen.findByRole("button", { name: "再読み込みする" }),
@@ -83,7 +92,7 @@ it("[1803] 再読み込みのボタンを押すと、新しい発言だけを取
   expect(
     await screen.findByText("新しい発言を読み込んでいます"),
   ).toBeInTheDocument();
-  expect(await screen.findByText("藤井比早之")).toBeInTheDocument();
+  expect(await screen.findAllByRole("article")).toHaveLength(3);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(requests).toHaveLength(2);
   expect(requests.every((url) => url.startsWith(SPEECH_ENDPOINT))).toBe(true);
@@ -93,7 +102,7 @@ it("[1803] 再読み込みのボタンを押すと、新しい発言だけを取
 it("[1101] 発言がないと、ないことを表示する", async () => {
   server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(speechEmpty)));
 
-  renderWithProviders(<LatestSpeech />);
+  renderWithProviders(<LatestSpeeches />);
 
   expect(await screen.findByText("新しい発言はありません")).toBeInTheDocument();
 });
@@ -103,16 +112,12 @@ it("[5602] 保存した結果の取り直しに失敗すると、保存した発
   const queryClient = createQueryClient();
   // 1日を過ぎた、保存から復元した結果
   queryClient.setQueryData(
-    ["speeches", { any: "物価", maximumRecords: 1 }],
+    ["speeches", { any: themeOfDay(new Date()).keyword, maximumRecords: 4 }],
     { total: 1, items: [{ ...STORED_SPEECH }] },
     { updatedAt: Date.now() - 2 * 24 * 60 * 60 * 1000 },
   );
 
-  render(
-    <QueryClientProvider client={queryClient}>
-      <LatestSpeech />
-    </QueryClientProvider>,
-  );
+  renderWithProviders(<LatestSpeeches />, { queryClient });
 
   const region = await screen.findByRole("region", { name: "新しい発言" });
   expect(await within(region).findByRole("alert")).toHaveTextContent(
@@ -132,15 +137,11 @@ it("[5602] 保存した発言を出したまま取り直すと、読み込み中
   );
   const queryClient = createQueryClient();
   queryClient.setQueryData(
-    ["speeches", { any: "物価", maximumRecords: 1 }],
+    ["speeches", { any: themeOfDay(new Date()).keyword, maximumRecords: 4 }],
     { total: 1, items: [{ ...STORED_SPEECH }] },
     { updatedAt: Date.now() - 2 * 24 * 60 * 60 * 1000 },
   );
-  render(
-    <QueryClientProvider client={queryClient}>
-      <LatestSpeech />
-    </QueryClientProvider>,
-  );
+  renderWithProviders(<LatestSpeeches />, { queryClient });
 
   fireEvent.click(
     await screen.findByRole("button", { name: "再読み込みする" }),
