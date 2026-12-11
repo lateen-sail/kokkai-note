@@ -215,3 +215,76 @@ it("[1402] 同じ版で保存した結果は、復元する", async () => {
     expect(queryClient.getQueryData(["saved"])).toBe(1);
   });
 });
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// 保存した結果の取得時刻を、期限の1日より前にずらす
+const expireStoredQueries = async () => {
+  const stored = await get<string>(PERSIST_KEY);
+  if (stored === undefined) throw new Error("保存がない");
+  const client = JSON.parse(stored) as {
+    clientState: { queries: { state: { dataUpdatedAt: number } }[] };
+  };
+  for (const query of client.clientState.queries) {
+    query.state.dataUpdatedAt = Date.now() - 2 * DAY_MS;
+  }
+  await set(PERSIST_KEY, JSON.stringify(client));
+};
+
+it("[5601] 1日を過ぎた結果の取り直しに失敗しても、前の成功の結果を保存に残し、開き直すと復元する", async () => {
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(speechSuccess)));
+  const firstVisit = renderWithPersist(createQueryClient());
+  expect(await screen.findByText("藤井比早之")).toBeInTheDocument();
+  await waitFor(
+    async () => {
+      expect(await readStoredQueries()).toHaveLength(1);
+    },
+    { timeout: PERSIST_WAIT_MS },
+  );
+  firstVisit.unmount();
+  await expireStoredQueries();
+
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
+  const queryClient = createQueryClient();
+  const secondVisit = renderWithPersist(queryClient);
+  expect(await screen.findByText("藤井比早之")).toBeInTheDocument();
+  await waitFor(() => {
+    expect(
+      queryClient.getQueryState(["speeches", { any: "物価" }])?.status,
+    ).toBe("error");
+  });
+  // 失敗の後の保存でも、前の成功の結果と取得時刻が残る
+  await waitFor(
+    async () => {
+      const stored = await readStoredQueries();
+      expect(stored).toHaveLength(1);
+      expect(stored?.[0]?.state.status).toBe("success");
+    },
+    { timeout: PERSIST_WAIT_MS },
+  );
+  secondVisit.unmount();
+
+  renderWithPersist(createQueryClient());
+  expect(await screen.findByText("藤井比早之")).toBeInTheDocument();
+});
+
+it("[5603] 一度も成功していない取得は、失敗の結果を保存しない", async () => {
+  const queryClient = createQueryClient();
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
+  renderWithPersist(queryClient);
+  await waitFor(() => {
+    expect(
+      queryClient.getQueryState(["speeches", { any: "物価" }])?.status,
+    ).toBe("error");
+  });
+  // 保存の書き込みが起きるよう、別の成功の結果を足す
+  queryClient.setQueryData(["succeeded"], { total: 0 });
+
+  await waitFor(
+    async () => {
+      const stored = await readStoredQueries();
+      expect(stored?.map(({ queryKey }) => queryKey)).toEqual([["succeeded"]]);
+    },
+    { timeout: PERSIST_WAIT_MS },
+  );
+});
