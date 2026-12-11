@@ -2,8 +2,11 @@ export type RequestQueueOptions = {
   intervalMs: number;
 };
 
-// low は、利用者の操作を待たせたくない裏の取得に付ける
-export type RequestPriority = "normal" | "low";
+// 高い順。low は、利用者の操作を待たせたくない裏の取得に付ける。
+// lowest は、件数が多く、ほかの裏の取得も待たせたくないものに付ける
+const PRIORITIES = ["normal", "low", "lowest"] as const;
+
+export type RequestPriority = (typeof PRIORITIES)[number];
 
 export type EnqueueOptions = {
   priority?: RequestPriority;
@@ -19,19 +22,25 @@ const wait = (ms: number): Promise<void> =>
   });
 
 // 前のリクエストが終わってから次を始め、応答から intervalMs 以上空ける。失敗した応答も1件として数える。
-// 待っている中では、優先度の低いものより通常のものを先に送り、同じ優先度では頼んだ順に送る
+// 待っている中では、優先度の高いものを先に送り、同じ優先度では頼んだ順に送る
 export const createRequestQueue = ({
   intervalMs,
 }: RequestQueueOptions): RequestQueue => {
   const waiting: Record<RequestPriority, (() => Promise<void>)[]> = {
     normal: [],
     low: [],
+    lowest: [],
   };
   let isRunning = false;
   let lastSettledAt: number | undefined;
 
   const hasWaiting = (): boolean =>
-    waiting.normal.length > 0 || waiting.low.length > 0;
+    PRIORITIES.some((priority) => waiting[priority].length > 0);
+
+  const takeNext = () => {
+    const priority = PRIORITIES.find((key) => waiting[key].length > 0);
+    return priority === undefined ? undefined : waiting[priority].shift();
+  };
 
   const waitInterval = async (): Promise<void> => {
     if (lastSettledAt === undefined) return;
@@ -46,7 +55,7 @@ export const createRequestQueue = ({
     while (hasWaiting()) {
       await waitInterval();
       // 待っている間に頼まれた通常のものも先に送れるよう、送る直前に選ぶ
-      const run = waiting.normal.shift() ?? waiting.low.shift();
+      const run = takeNext();
       await run?.();
       lastSettledAt = performance.now();
     }

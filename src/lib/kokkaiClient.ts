@@ -195,12 +195,16 @@ const toPage = <T>(
 
 export const fetchSpeeches = async (
   query: KokkaiQuery,
+  enqueueOptions?: EnqueueOptions,
 ): Promise<Page<Speech>> => {
-  const response = await request({
-    endpoint: "speech",
-    params: query,
-    schema: speechResponseSchema,
-  });
+  const response = await request(
+    {
+      endpoint: "speech",
+      params: query,
+      schema: speechResponseSchema,
+    },
+    enqueueOptions,
+  );
   const records = response.speechRecord ?? [];
   return toPage(response, records.filter(isSpeech).map(toSpeech));
 };

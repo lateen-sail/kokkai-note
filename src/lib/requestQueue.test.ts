@@ -137,4 +137,24 @@ describe("createRequestQueue", () => {
     await Promise.all(results);
     expect(sent).toEqual(["通常A", "通常B", "低A", "低B"]);
   });
+
+  it("[3202] lowest のリクエストは、後から頼まれた low のリクエストより後に送る", async () => {
+    const queue = createRequestQueue({ intervalMs: INTERVAL_MS });
+    const sent: string[] = [];
+    const task = (name: string) => () => {
+      sent.push(name);
+      return Promise.resolve(name);
+    };
+
+    const results = [
+      queue.enqueue(task("最低A"), { priority: "lowest" }),
+      queue.enqueue(task("低A"), { priority: "low" }),
+    ];
+    await vi.advanceTimersByTimeAsync(0);
+    results.push(queue.enqueue(task("低B"), { priority: "low" }));
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS * 2);
+
+    await Promise.all(results);
+    expect(sent).toEqual(["低A", "低B", "最低A"]);
+  });
 });

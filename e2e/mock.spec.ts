@@ -22,7 +22,9 @@ test("[1005] 本番のビルドでは、?mock を付けても MSW が動かな�
   });
 
   await page.goto("./?mock=empty");
-  await expect(page.getByRole("heading", { name: "国会ノート" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "どのテーマから読む？" }),
+  ).toBeVisible();
 
   expect(context.serviceWorkers()).toHaveLength(0);
   expect(scripts.length).toBeGreaterThan(0);
