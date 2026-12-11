@@ -57,24 +57,31 @@ function LoadMore({ hasNext, isFetching, error, onLoad }: LoadMoreProps) {
   );
 }
 
-// 検索した発言を、取得の状態に応じて、読み込み中、失敗、0件、カードの一覧で出す。
+type SpeechListProps = Pick<
+  SpeechResultsProps,
+  | "listLabel"
+  | "highlightWords"
+  | "theme"
+  | "isFetchingNextPage"
+  | "nextPageError"
+  | "fetchNextPage"
+> & { data: Page<Speech> };
+
+// 取得できた発言を、0件の表示か、カードの一覧で出す。
 // 一覧の末尾の「もっと見る」で続きを足す。スクロールでは読み込まない（FR-014）
-export function SpeechResults({
+function SpeechList({
   listLabel,
   highlightWords,
   theme,
   data,
-  isPending,
-  error,
-  refetch,
   isFetchingNextPage,
   nextPageError,
   fetchNextPage,
-}: SpeechResultsProps) {
+}: SpeechListProps) {
   const listRef = useRef<HTMLUListElement>(null);
   // 続きを求めたときの件数。足した最初のカードへフォーカスを移すために覚える
   const firstNewIndex = useRef<number | null>(null);
-  const itemCount = data?.items.length ?? 0;
+  const itemCount = data.items.length;
   // 「もっと見る」は最後の続きで消えるため、フォーカスを失わないよう、足した最初のカードへ移す
   useEffect(() => {
     const index = firstNewIndex.current;
@@ -87,21 +94,6 @@ export function SpeechResults({
     firstNewIndex.current = itemCount;
     fetchNextPage();
   };
-  if (isPending) {
-    return (
-      <>
-        <p role="status" className="sr-only">
-          発言を読み込んでいます
-        </p>
-        <ul aria-hidden="true" className={LIST_CLASS}>
-          <SpeechCardSkeleton count={SKELETON_COUNT} />
-        </ul>
-      </>
-    );
-  }
-  if (error !== null || data === undefined) {
-    return <FetchError subject="発言" onRetry={refetch} />;
-  }
   if (data.items.length === 0) {
     return (
       <div className="rounded-lg px-5 py-6 text-center">
@@ -141,6 +133,45 @@ export function SpeechResults({
         error={nextPageError}
         onLoad={loadMore}
       />
+    </>
+  );
+}
+
+// 検索した発言を、取得の状態に応じて、読み込み中、失敗、発言で出す。
+// 取り直しに失敗しても、保存した結果があれば隠さず、失敗の表示と両方を出す
+// （adr/20261127-show-stale-result-on-fetch-error.md）
+export function SpeechResults({
+  data,
+  isPending,
+  error,
+  refetch,
+  ...listProps
+}: SpeechResultsProps) {
+  if (data === undefined && isPending) {
+    return (
+      <>
+        <p role="status" className="sr-only">
+          発言を読み込んでいます
+        </p>
+        <ul aria-hidden="true" className={LIST_CLASS}>
+          <SpeechCardSkeleton count={SKELETON_COUNT} />
+        </ul>
+      </>
+    );
+  }
+  if (data === undefined) {
+    return <FetchError subject="発言" onRetry={refetch} />;
+  }
+  // 一覧は長いため、読み込み中と失敗の表示は、気づけるよう一覧の上に出す
+  return (
+    <>
+      {isPending ? (
+        <p role="status" className="mb-4 text-center text-body-sm">
+          発言を読み込んでいます
+        </p>
+      ) : null}
+      {error === null ? null : <FetchError subject="発言" onRetry={refetch} />}
+      <SpeechList data={data} {...listProps} />
     </>
   );
 }

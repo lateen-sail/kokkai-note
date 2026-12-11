@@ -13,6 +13,7 @@ import { expect, it, vi } from "vitest";
 import { createQueryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { createAppRouter } from "@/router";
+import type { Speech } from "@/types/kokkai";
 
 import speechEmpty from "../../fixtures/kokkai/speech/empty.json";
 import speechSuccess from "../../fixtures/kokkai/speech/success.json";
@@ -37,9 +38,9 @@ const twentyRecords = {
   })),
 };
 
-const renderAt = (url: string) => {
+const renderAt = (url: string, queryClient = createQueryClient()) => {
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <RouterProvider
         router={createAppRouter({
           history: createMemoryHistory({ initialEntries: [url] }),
@@ -397,4 +398,85 @@ it("[2501] 発言者名の検索結果も、会議名で絞り込める", async 
     );
   });
   expect(requests.at(-1)?.searchParams.get("speaker")).toBe("藤井比早之");
+});
+
+const STORED_SPEECH: Speech = {
+  id: "stored-1",
+  meetingId: "meeting-1",
+  order: 1,
+  speaker: "保存した発言者",
+  text: "保存した本文",
+  house: "衆議院",
+  meetingName: "予算委員会",
+  date: "2026-10-01",
+  url: "https://kokkai.ndl.go.jp/txt/meeting-1/1",
+};
+
+// 1日を過ぎた、保存から復元した検索結果を持つ QueryClient
+const createStaleQueryClient = (items: Speech[]) => {
+  const queryClient = createQueryClient();
+  queryClient.setQueryData(
+    ["speechPages", { any: "物価", maximumRecords: PAGE_SIZE }],
+    { pages: [{ total: items.length, items }], pageParams: [undefined] },
+    { updatedAt: Date.now() - 2 * 24 * 60 * 60 * 1000 },
+  );
+  return queryClient;
+};
+
+it("[9301] 保存した結果の取り直しに失敗すると、取得失敗の表示と保存した発言を両方出す", async () => {
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
+  renderAt("/search?theme=prices", createStaleQueryClient([STORED_SPEECH]));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("発言を読み込めませんでした");
+  const list = screen.getByRole("list", { name: "物価・賃金の発言" });
+  expect(within(list).getByText("保存した発言者")).toBeInTheDocument();
+  expect(screen.getByText("1 件の発言")).toBeInTheDocument();
+  // 長い一覧でも気づけるよう、失敗の表示を一覧の上に出す
+  expect(
+    alert.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it("[9301] 保存した結果が0件でも、取り直しの失敗と0件の表示を両方出す", async () => {
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
+  renderAt("/search?theme=prices", createStaleQueryClient([]));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "発言を読み込めませんでした",
+  );
+  expect(screen.getByText("条件に合う発言はありません")).toBeInTheDocument();
+});
+
+it("[9302] 失敗の後に取り直すと、発言を残したまま読み込み中を出し、成功すると新しい結果に替える", async () => {
+  server.use(
+    http.get(SPEECH_ENDPOINT, () => HttpResponse.error(), { once: true }),
+    http.get(SPEECH_ENDPOINT, async () => {
+      await delay(100);
+      return HttpResponse.json(twentyRecords);
+    }),
+  );
+  renderAt("/search?theme=prices", createStaleQueryClient([STORED_SPEECH]));
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "再読み込みする" }),
+  );
+
+  expect(await screen.findByText("発言を読み込んでいます")).toBeInTheDocument();
+  expect(screen.getByText("保存した発言者")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  expect(await screen.findByText("発言者0")).toBeInTheDocument();
+  expect(screen.queryByText("保存した発言者")).toBeNull();
+  expect(screen.queryByText("発言を読み込んでいます")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("[9303] 保存した結果がなければ、取得失敗の表示だけを出す", async () => {
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
+  renderAt("/search?theme=prices");
+
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "物価・賃金の発言" })).toBeNull();
+  expect(screen.queryByText("条件に合う発言はありません")).toBeNull();
 });
