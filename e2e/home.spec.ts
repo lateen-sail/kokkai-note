@@ -6,13 +6,13 @@ test("[402] トップの画面を開くとアプリの名前が出る", async ({
   await expect(page.getByRole("link", { name: "国会ノート" })).toBeVisible();
 });
 
-test("[1102] 見本のデータの発言が1件表示される", async ({ page }) => {
+test("[3301] 新しい発言が、発言カードで表示される", async ({ page }) => {
   await page.goto("./");
 
   const latest = page.getByRole("region", { name: "新しい発言" });
-  await expect(latest.getByText("藤井比早之", { exact: true })).toBeVisible();
-  await expect(latest.getByText(/地方創生を担当する/)).toBeVisible();
-  await expect(latest.getByRole("article")).toHaveCount(1);
+  // 見本の発言は3件
+  await expect(latest.getByRole("article")).toHaveCount(3);
+  await expect(latest.getByText(/地方創生を担当する/).first()).toBeVisible();
 });
 
 test("[2802] 会議録の最新の開催日を表示し、その取得で新しい発言を待たせない", async ({
@@ -26,7 +26,7 @@ test("[2802] 会議録の最新の開催日を表示し、その取得で新し�
   await page.goto("./");
   await expect(
     page.getByRole("region", { name: "新しい発言" }).getByRole("article"),
-  ).toHaveCount(1);
+  ).toHaveCount(3);
   expect(requests[0]).toBe("/api/speech");
 
   await expect(page.getByText("最新の会議 2026-11-06 開催")).toBeVisible({
@@ -89,3 +89,28 @@ for (const { reducedMotion, isTilted } of [
     await expect(tile).toHaveCSS("rotate", isTilted ? "-1.5deg" : "0deg");
   });
 }
+
+test("[3302] 最近の会議を選ぶと、会議の画面へ移る", async ({ page }) => {
+  await page.goto("./");
+
+  await page
+    .getByRole("region", { name: "最近の会議", exact: true })
+    .getByRole("link", { name: /衆議院 議院運営委員会 第7号/ })
+    .click({ timeout: 15_000 });
+
+  await expect(page).toHaveURL(/\/meetings\/122204024X00720261106$/);
+});
+
+test("[3301] モバイルの幅でも、ホームが横にはみ出さない", async ({ page }) => {
+  const width = 320;
+  await page.setViewportSize({ width, height: 800 });
+  await page.goto("./");
+  await expect(page.getByRole("article").first()).toBeVisible();
+
+  for (const item of await page.getByRole("main").getByRole("listitem").all()) {
+    const box = await item.boundingBox();
+    if (box === null) throw new Error("表示されていない");
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+  }
+});

@@ -40,7 +40,7 @@ test("[1803] 再読み込みのボタンを押すと、その部分だけを取�
   });
   await latest.getByRole("button", { name: "再読み込みする" }).click();
 
-  await expect(latest.getByText("藤井比早之", { exact: true })).toBeVisible();
+  await expect(latest.getByRole("article")).toHaveCount(3);
   await expect(latest.getByRole("alert")).toBeHidden();
   expect(requests).toHaveLength(1);
 });
