@@ -173,3 +173,22 @@ it("[2701] 条件に合う会議がないと、条件を変えるよう伝える
   ).toBeInTheDocument();
   expect(screen.getByText("絞り込みを変えてください")).toBeInTheDocument();
 });
+
+it("[2801] 会議録の最新の開催日を、絞り込みにかかわらず表示する", async () => {
+  server.use(http.get(ENDPOINT, () => HttpResponse.json(success)));
+  renderMeetings(createQueryClient(), "/meetings?filter=参議院");
+
+  expect(await screen.findByText("2026-11-06")).toBeInTheDocument();
+});
+
+it("[2801] 会議が0件のときは、最新の開催日を出さない", async () => {
+  server.use(
+    http.get(ENDPOINT, () =>
+      HttpResponse.json({ numberOfRecords: 0, nextRecordPosition: null }),
+    ),
+  );
+  renderMeetings();
+
+  await screen.findByText("表示できる会議はありません");
+  expect(screen.queryByText(/最新の会議/)).toBeNull();
+});
