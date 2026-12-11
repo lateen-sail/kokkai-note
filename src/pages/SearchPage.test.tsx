@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -417,7 +418,7 @@ const createStaleQueryClient = (items: Speech[]) => {
   const queryClient = createQueryClient();
   queryClient.setQueryData(
     ["speechPages", { any: "物価", maximumRecords: PAGE_SIZE }],
-    { pages: [{ total: items.length, items }], pageParams: [undefined] },
+    { pages: [{ total: items.length, items }], pageParams: [null] },
     { updatedAt: Date.now() - 2 * 24 * 60 * 60 * 1000 },
   );
   return queryClient;
@@ -479,4 +480,37 @@ it("[9303] 保存した結果がなければ、取得失敗の表示だけを出
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(screen.queryByRole("list", { name: "物価・賃金の発言" })).toBeNull();
   expect(screen.queryByText("条件に合う発言はありません")).toBeNull();
+});
+
+it("[9304] 保存から復元した結果を取り直すとき、続きの位置を付けずに最初から取得する", async () => {
+  const requests: URL[] = [];
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      requests.push(new URL(request.url));
+      return HttpResponse.json(twentyRecords);
+    }),
+  );
+  const queryKey = ["speechPages", { any: "物価", maximumRecords: PAGE_SIZE }];
+  const savedClient = createQueryClient();
+  renderAt("/search?theme=prices", savedClient);
+  await screen.findByText("発言者0");
+  // 保存と同じように JSON を通すと、undefined は null に変わる
+  const restored: unknown = JSON.parse(
+    JSON.stringify(savedClient.getQueryData(queryKey)),
+  );
+  cleanup();
+
+  const queryClient = createQueryClient();
+  queryClient.setQueryData(queryKey, restored, {
+    updatedAt: Date.now() - 2 * 24 * 60 * 60 * 1000,
+  });
+  renderAt("/search?theme=prices", queryClient);
+
+  await waitFor(
+    () => {
+      expect(requests).toHaveLength(2);
+    },
+    { timeout: 4000 },
+  );
+  expect(requests[1]?.searchParams.has("startRecord")).toBe(false);
 });
