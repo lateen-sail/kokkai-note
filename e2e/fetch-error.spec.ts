@@ -33,13 +33,12 @@ test("[1803] 再読み込みのボタンを押すと、その部分だけを取�
   await mockApi("speech", "success");
   const requests: string[] = [];
   page.on("request", (request) => {
-    if (request.url().includes("kokkai.ndl.go.jp"))
-      requests.push(request.url());
+    // 最新の開催日のための会議の一覧の取得は、失敗とは別に続くため数えない
+    if (request.url().includes("/api/speech?")) requests.push(request.url());
   });
   await latest.getByRole("button", { name: "再読み込みする" }).click();
 
   await expect(latest.getByText("藤井比早之", { exact: true })).toBeVisible();
   await expect(latest.getByRole("alert")).toBeHidden();
   expect(requests).toHaveLength(1);
-  expect(requests[0]).toContain("/api/speech?");
 });

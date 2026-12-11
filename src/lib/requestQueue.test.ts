@@ -113,4 +113,28 @@ describe("createRequestQueue", () => {
     await expect(results).resolves.toEqual(["A", "B", "C"]);
     expect(sent).toEqual(["A", "B", "C"]);
   });
+
+  it("[2802] 優先度の低いリクエストが先に待っていても、通常のリクエストを先に送る", async () => {
+    const queue = createRequestQueue({ intervalMs: INTERVAL_MS });
+    const sent: string[] = [];
+    const task = (name: string) => () => {
+      sent.push(name);
+      return Promise.resolve(name);
+    };
+
+    const results = [
+      queue.enqueue(task("低A"), { priority: "low" }),
+      queue.enqueue(task("低B"), { priority: "low" }),
+      queue.enqueue(task("通常A")),
+    ];
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS - 1);
+    expect(sent).toEqual(["通常A"]);
+
+    // 間隔を空けて待っている間に頼んだ通常のリクエストも、先に送る
+    results.push(queue.enqueue(task("通常B")));
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS * 3);
+
+    await Promise.all(results);
+    expect(sent).toEqual(["通常A", "通常B", "低A", "低B"]);
+  });
 });

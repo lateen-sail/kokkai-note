@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { createRequestQueue } from "@/lib/requestQueue";
+import { createRequestQueue, type EnqueueOptions } from "@/lib/requestQueue";
 import type {
   House,
   Meeting,
@@ -123,8 +123,10 @@ const send = async <T>({
   return result.data;
 };
 
-const request = <T>(options: RequestOptions<T>): Promise<T> =>
-  requestQueue.enqueue(() => send(options));
+const request = <T>(
+  options: RequestOptions<T>,
+  enqueueOptions?: EnqueueOptions,
+): Promise<T> => requestQueue.enqueue(() => send(options), enqueueOptions);
 
 const isSpeech = ({ speechOrder }: { speechOrder: number }): boolean =>
   speechOrder !== MEETING_INFO_ORDER;
@@ -204,12 +206,16 @@ export const fetchSpeeches = async (
 
 export const fetchMeetingList = async (
   query: KokkaiQuery,
+  enqueueOptions?: EnqueueOptions,
 ): Promise<Page<MeetingSummary>> => {
-  const response = await request({
-    endpoint: "meeting_list",
-    params: query,
-    schema: meetingListResponseSchema,
-  });
+  const response = await request(
+    {
+      endpoint: "meeting_list",
+      params: query,
+      schema: meetingListResponseSchema,
+    },
+    enqueueOptions,
+  );
   const records = response.meetingRecord ?? [];
   return toPage(response, records.map(toMeetingSummary));
 };

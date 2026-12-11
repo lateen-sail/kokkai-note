@@ -2,40 +2,73 @@ export type RequestQueueOptions = {
   intervalMs: number;
 };
 
+// low は、利用者の操作を待たせたくない裏の取得に付ける
+export type RequestPriority = "normal" | "low";
+
+export type EnqueueOptions = {
+  priority?: RequestPriority;
+};
+
 export type RequestQueue = {
-  enqueue: <T>(task: () => Promise<T>) => Promise<T>;
+  enqueue: <T>(task: () => Promise<T>, options?: EnqueueOptions) => Promise<T>;
 };
 
 const wait = (ms: number): Promise<void> =>
   new Promise((resolve) => {
-    setTimeout(resolve, Math.max(ms, 0));
+    setTimeout(resolve, ms);
   });
 
-const ignore = (): void => undefined;
-
-// 前のリクエストが終わってから次を始め、応答から intervalMs 以上空ける。失敗した応答も1件として数える
+// 前のリクエストが終わってから次を始め、応答から intervalMs 以上空ける。失敗した応答も1件として数える。
+// 待っている中では、優先度の低いものより通常のものを先に送り、同じ優先度では頼んだ順に送る
 export const createRequestQueue = ({
   intervalMs,
 }: RequestQueueOptions): RequestQueue => {
-  let tail: Promise<void> = Promise.resolve();
+  const waiting: Record<RequestPriority, (() => Promise<void>)[]> = {
+    normal: [],
+    low: [],
+  };
+  let isRunning = false;
   let lastSettledAt: number | undefined;
 
-  const run = async <T>(task: () => Promise<T>): Promise<T> => {
-    if (lastSettledAt !== undefined) {
-      await wait(lastSettledAt + intervalMs - performance.now());
-    }
-    try {
-      return await task();
-    } finally {
-      lastSettledAt = performance.now();
-    }
+  const hasWaiting = (): boolean =>
+    waiting.normal.length > 0 || waiting.low.length > 0;
+
+  const waitInterval = async (): Promise<void> => {
+    if (lastSettledAt === undefined) return;
+    const restMs = lastSettledAt + intervalMs - performance.now();
+    if (restMs > 0) await wait(restMs);
   };
 
-  const enqueue = <T>(task: () => Promise<T>): Promise<T> => {
-    const result = tail.then(() => run(task));
-    tail = result.then(ignore, ignore);
-    return result;
+  const runAll = async (): Promise<void> => {
+    isRunning = true;
+    // 同じ時に頼まれたものがそろってから選ぶ
+    await Promise.resolve();
+    while (hasWaiting()) {
+      await waitInterval();
+      // 待っている間に頼まれた通常のものも先に送れるよう、送る直前に選ぶ
+      const run = waiting.normal.shift() ?? waiting.low.shift();
+      await run?.();
+      lastSettledAt = performance.now();
+    }
+    isRunning = false;
   };
+
+  const enqueue = <T>(
+    task: () => Promise<T>,
+    { priority = "normal" }: EnqueueOptions = {},
+  ): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      waiting[priority].push(async () => {
+        try {
+          resolve(await task());
+        } catch (error) {
+          // 呼び出し元へ、投げられたものをそのまま渡す
+          // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+          reject(error);
+        }
+      });
+      if (!isRunning) void runAll();
+    });
 
   return { enqueue };
 };

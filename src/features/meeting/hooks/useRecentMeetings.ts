@@ -35,6 +35,8 @@ const fetchRecentMeetings = async (): Promise<MeetingSummary[]> => {
   while (hasNext) {
     const { items, nextPosition = 0 } = await fetchMeetingList(
       startRecord === 1 ? query : { ...query, startRecord },
+      // ホームでも裏で取得するため、発言や検索の取得を待たせない
+      { priority: "low" },
     );
     for (const meeting of items) meetings.set(meeting.id, meeting);
     // 続きの位置が進まない応答で、取得を繰り返し続けないようにする
