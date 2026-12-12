@@ -1,3 +1,4 @@
+import meetingListSuccess from "../fixtures/kokkai/meeting-list/success.json" with { type: "json" };
 import { expect, test } from "./support/test";
 
 const VIEWPORT_WIDTH = 320;
@@ -62,4 +63,39 @@ test("[2701] 絞り込みの条件は、再読み込みしても保つ", async (
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
     "10/28 水曜日",
   ]);
+});
+
+test("[2902] テーマのタグは、判定中はスケルトンを表示し、再読み込みしても取得し直さない", async ({
+  page,
+}) => {
+  // 14語を3秒ずつ空けて順に取得するため、そろうまで50秒ほどかかる
+  test.setTimeout(150_000);
+  const words: (string | null)[] = [];
+  // 見本は続きがある応答のため、語の検索は続きのない応答にして、取得を1語1回にする
+  await page.route(
+    (url) =>
+      url.pathname.endsWith("/meeting_list") && url.searchParams.has("any"),
+    async (route) => {
+      words.push(new URL(route.request().url()).searchParams.get("any"));
+      await route.fulfill({
+        json: { ...meetingListSuccess, nextRecordPosition: null },
+        headers: { "Access-Control-Allow-Origin": "*" },
+      });
+    },
+  );
+  await page.goto("./meetings");
+  const link = page.getByRole("link", { name: /衆議院 議院運営委員会 第7号/ });
+  const skeleton = link.locator('[data-slot="theme-skeleton"]');
+  await expect(skeleton).toBeVisible();
+  await expect(skeleton).toHaveCount(0, { timeout: 80_000 });
+  await expect(link).toHaveAccessibleName(/第7号 物価・賃金 子育て/);
+  expect(words).toHaveLength(14);
+
+  // 保存が終わるのを待つ
+  await page.waitForTimeout(1500);
+  await page.reload();
+
+  await expect(link).toHaveAccessibleName(/第7号 物価・賃金 子育て/);
+  await expect(skeleton).toHaveCount(0);
+  expect(words).toHaveLength(14);
 });
