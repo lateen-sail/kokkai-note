@@ -4,8 +4,8 @@ type VrtPage = {
   taskId: string;
   name: string;
   path: string;
-  // これが消えるまで待ってから撮る
-  waitForHidden?: string;
+  // 取得が終わるのを待つ画面は、visible が出てから hidden が消えるまで待って撮る
+  ready?: { visible: string; hidden: string };
 };
 
 // 画面を完成させる Issue で足す。作っている途中の画面は足さない
@@ -14,7 +14,7 @@ const PAGES: VrtPage[] = [
     taskId: "3303",
     name: "home",
     path: "./",
-    waitForHidden: '[data-slot="count-skeleton"]',
+    ready: { visible: "article", hidden: '[data-slot="count-skeleton"]' },
   },
   { taskId: "2503", name: "search-theme", path: "./search?theme=prices" },
   {
@@ -23,9 +23,18 @@ const PAGES: VrtPage[] = [
     path: "./meetings/122204024X00720261106",
   },
   { taskId: "3403", name: "about", path: "./about" },
+  {
+    taskId: "2904",
+    name: "meetings",
+    path: "./meetings",
+    ready: {
+      visible: '[data-testid="meeting-theme"]',
+      hidden: '[data-slot="theme-skeleton"]',
+    },
+  },
 ];
 
-// 3秒ずつ空けて順に取得するため、ホームの発言数がそろうまで40秒ほどかかる
+// 3秒ずつ空けて順に取得するため、ホームの発言数は40秒ほど、会議のテーマは50秒ほどでそろう
 const READY_TIMEOUT_MS = 80_000;
 
 // 期間の絞り込みなど、今日の日付で変わる表示を固定する
@@ -36,16 +45,18 @@ test.skip(
   "基準の画像は CI の Linux で作るため、手元では比べない",
 );
 
-for (const { taskId, name, path, waitForHidden } of PAGES) {
+for (const { taskId, name, path, ready } of PAGES) {
   test(`[${taskId}] ${path} の見た目が基準の画像と同じ @vrt`, async ({
     page,
   }) => {
     await page.clock.setFixedTime(FIXED_NOW);
     await page.goto(path);
-    if (waitForHidden !== undefined) {
+    if (ready !== undefined) {
       test.setTimeout(READY_TIMEOUT_MS * 2);
-      await expect(page.getByRole("article").first()).toBeVisible();
-      await expect(page.locator(waitForHidden)).toHaveCount(0, {
+      await expect(page.locator(ready.visible).first()).toBeVisible({
+        timeout: READY_TIMEOUT_MS,
+      });
+      await expect(page.locator(ready.hidden)).toHaveCount(0, {
         timeout: READY_TIMEOUT_MS,
       });
     }
