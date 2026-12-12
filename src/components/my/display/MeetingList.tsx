@@ -51,7 +51,7 @@ function ThemeTag({ theme }: { theme: Theme }) {
   const Icon = theme.icon;
   return (
     <span
-      data-testid="meeting-theme"
+      data-slot="meeting-theme"
       className={[
         "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-caption font-bold",
         theme.color.surface,

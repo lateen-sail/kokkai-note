@@ -28,7 +28,7 @@ const PAGES: VrtPage[] = [
     name: "meetings",
     path: "./meetings",
     ready: {
-      visible: '[data-testid="meeting-theme"]',
+      visible: '[data-slot="meeting-theme"]',
       hidden: '[data-slot="theme-skeleton"]',
     },
   },
