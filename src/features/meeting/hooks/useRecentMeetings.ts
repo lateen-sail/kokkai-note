@@ -1,5 +1,8 @@
+import {
+  fetchRecentMeetingPages,
+  RECENT_DAYS,
+} from "@/features/meeting/utils/recentMeetings";
 import { useKokkaiApi } from "@/hooks/useKokkaiApi";
-import { fetchMeetingList } from "@/lib/kokkaiClient";
 import type { MeetingSummary } from "@/types/kokkai";
 
 type UseRecentMeetings = () => {
@@ -9,43 +12,14 @@ type UseRecentMeetings = () => {
   retry: () => void;
 };
 
-// 会議録は公開まで2か月ほどかかることがあるため、遅れて公開された会議も入る期間にする
-const RECENT_DAYS = 60;
-// 会議一覧 API で1回に取れる上限
-const PAGE_SIZE = 100;
-
-// 期間の開始日を、その場所の日付の YYYY-MM-DD で返す
-const recentFrom = (today: Date): string => {
-  const from = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate() - RECENT_DAYS,
-  );
-  // スウェーデン語の日付の書き方は YYYY-MM-DD
-  return from.toLocaleDateString("sv-SE");
-};
-
 // API は会議名の順に返すため、すべて取ってから開催日の新しい順に並べる
 const fetchRecentMeetings = async (): Promise<MeetingSummary[]> => {
-  const query = { from: recentFrom(new Date()), maximumRecords: PAGE_SIZE };
-  // 取得の間に会議が増えると、位置がずれて同じ会議が続きに入るため、ID ごとに1つにする
-  const meetings = new Map<string, MeetingSummary>();
-  let startRecord = 1;
-  let hasNext = true;
-  while (hasNext) {
-    const { items, nextPosition = 0 } = await fetchMeetingList(
-      startRecord === 1 ? query : { ...query, startRecord },
-      // ホームでも裏で取得するため、発言や検索の取得を待たせない
-      { priority: "low" },
-    );
-    for (const meeting of items) meetings.set(meeting.id, meeting);
-    // 続きの位置が進まない応答で、取得を繰り返し続けないようにする
-    hasNext = nextPosition > startRecord;
-    startRecord = nextPosition;
-  }
-  return [...meetings.values()].toSorted((a, b) =>
-    b.date.localeCompare(a.date),
+  const meetings = await fetchRecentMeetingPages(
+    {},
+    // ホームでも裏で取得するため、発言や検索の取得を待たせない
+    { priority: "low" },
   );
+  return meetings.toSorted((a, b) => b.date.localeCompare(a.date));
 };
 
 export const useRecentMeetings: UseRecentMeetings = () => {
