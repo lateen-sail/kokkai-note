@@ -195,3 +195,41 @@ it("[2801] 会議が0件のときは、最新の開催日を出さない", async
   await screen.findByText("表示できる会議はありません");
   expect(screen.queryByText(/最新の会議/)).toBeNull();
 });
+
+it("[2903] 会議の行に、テーマのタグを表示し、判定中はそれを伝える", async () => {
+  server.use(
+    http.get(ENDPOINT, async ({ request }) => {
+      // テーマの判定の取得だけを遅らせ、判定中の表示を確かめる
+      if (new URL(request.url).searchParams.has("any")) await delay(50);
+      return HttpResponse.json(success);
+    }),
+  );
+  renderMeetings();
+
+  expect(
+    await screen.findByText("会議のテーマを読み込んでいます"),
+  ).toBeInTheDocument();
+  const link = await screen.findByRole("link", {
+    name: /衆議院 議院運営委員会 第7号 物価・賃金 子育て 奨学金・教育 ほか 7/,
+  });
+  expect(link).toBeInTheDocument();
+  expect(screen.queryByText("会議のテーマを読み込んでいます")).toBeNull();
+});
+
+it("[2903] テーマの判定の取得に失敗すると、会議の一覧と取得失敗の表示を両方出す", async () => {
+  server.use(
+    http.get(ENDPOINT, ({ request }) =>
+      new URL(request.url).searchParams.has("any")
+        ? HttpResponse.error()
+        : HttpResponse.json(success),
+    ),
+  );
+  renderMeetings();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "会議のテーマを読み込めませんでした",
+  );
+  expect(
+    screen.getByRole("link", { name: /衆議院 議院運営委員会 第7号/ }),
+  ).toBeInTheDocument();
+});

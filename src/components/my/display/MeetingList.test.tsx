@@ -43,3 +43,65 @@ it("[2602] 院、会議名、号、発言数を表示し、会議の画面への
   });
   expect(link).toHaveAttribute("href", "/meetings/122204024X00720261106");
 });
+
+it("[2903] 会議の行に、関係するテーマのタグを表示する", async () => {
+  renderWithProviders(
+    <MeetingList
+      meetings={[MEETING, { ...MEETING, id: "none" }]}
+      themesByMeeting={{ [MEETING.id]: ["prices", "pension"] }}
+    />,
+  );
+
+  const [row, rowWithout] = await screen.findAllByRole("listitem");
+  if (row === undefined || rowWithout === undefined) {
+    throw new Error("会議の行がない");
+  }
+  expect(
+    within(row)
+      .getAllByTestId("meeting-theme")
+      .map((tag) => tag.textContent),
+  ).toEqual(["物価・賃金", "年金"]);
+  expect(within(rowWithout).queryAllByTestId("meeting-theme")).toHaveLength(0);
+  expect(
+    row.querySelector('[data-slot="theme-skeleton"]'),
+  ).not.toBeInTheDocument();
+});
+
+it("[2903] タグは3つまで表示し、残りは数で示す", async () => {
+  renderWithProviders(
+    <MeetingList
+      meetings={[MEETING]}
+      themesByMeeting={{
+        [MEETING.id]: ["prices", "parenting", "education", "work", "housing"],
+      }}
+    />,
+  );
+
+  const row = await screen.findByRole("listitem");
+  expect(within(row).getAllByTestId("meeting-theme")).toHaveLength(3);
+  expect(within(row).getByText("ほか 2")).toBeInTheDocument();
+});
+
+it("[2903] 判定中は、見つかったタグに続けてスケルトンを表示する", async () => {
+  renderWithProviders(
+    <MeetingList
+      meetings={[MEETING]}
+      themesByMeeting={{ [MEETING.id]: ["pension"] }}
+      isDetectingThemes
+    />,
+  );
+
+  const row = await screen.findByRole("listitem");
+  expect(within(row).getByTestId("meeting-theme")).toHaveTextContent("年金");
+  expect(row.querySelector('[data-slot="theme-skeleton"]')).toBeInTheDocument();
+});
+
+it("[2903] テーマを渡さないときは、タグの場所を出さない", async () => {
+  renderWithProviders(<MeetingList meetings={[MEETING]} />);
+
+  const row = await screen.findByRole("listitem");
+  expect(within(row).queryAllByTestId("meeting-theme")).toHaveLength(0);
+  expect(
+    row.querySelector('[data-slot="theme-skeleton"]'),
+  ).not.toBeInTheDocument();
+});
