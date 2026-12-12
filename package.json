@@ -23,7 +23,7 @@
     "format:check": "prettier --check .",
     "size": "size-limit",
     "lighthouse": "pnpm dlx @lhci/cli@0.15.1 autorun",
-    "check:api": "tsx scripts/checkApi.ts",
+    "check:api": "node --import ./scripts/resolveAlias.ts scripts/checkApi.ts",
     "licenses": "node scripts/licenses.ts",
     "prepare": "husky"
   },

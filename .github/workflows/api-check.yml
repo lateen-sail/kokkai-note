@@ -1,0 +1,44 @@
+name: API check
+
+# 国会会議録APIの本物の応答が、アプリのスキーマを通るかを確かめる。
+# スキーマや確かめを変える PR でも動かし、マージの前に本物との食い違いに気づく
+on:
+  schedule:
+    # 毎週月曜の 9:00（日本時間）
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/api-check.yml
+      - scripts/checkApi.ts
+      - src/types/kokkaiApi.ts
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:api
+        env:
+          VITE_KOKKAI_API_BASE: https://kokkai.ndl.go.jp/api
+      # PR では、失敗をその PR のチェックで知らせ、Issue は作らない
+      - if: failure() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="外部APIの定期チェックの失敗に対応する"
+          if [ -z "$(gh issue list --state open --search "in:title $title" --json number --jq '.[].number')" ]; then
+            gh issue create --title "$title" --label bug --body "外部APIの定期チェックが失敗した。実行ログから原因を確認する。$RUN_URL"
+          fi
