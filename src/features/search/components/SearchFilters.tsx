@@ -16,7 +16,7 @@ type SearchFiltersProps = {
 
 // タップできる領域を 2.75rem 四方以上にする（DESIGN.md 6-5）
 const FIELD_CLASS =
-  "h-11 rounded-full bg-muted px-4 text-body-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+  "h-11 rounded-full bg-muted px-4 text-body-sm text-foreground placeholder:text-subtle-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 const LABEL_CLASS = "grid gap-1 text-caption text-subtle-foreground";
 
