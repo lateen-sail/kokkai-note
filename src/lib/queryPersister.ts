@@ -1,10 +1,12 @@
-import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
+import {
+  type AsyncPersistRetryer,
+  createAsyncStoragePersister,
+} from "@tanstack/query-async-storage-persister";
 import type { QueryState } from "@tanstack/react-query";
 import {
   type AsyncStorage,
   type PersistedClient,
   type PersistQueryClientOptions,
-  type PersistRetryer,
   removeOldestQuery,
 } from "@tanstack/react-query-persist-client";
 import { del, get, set } from "idb-keyval";
@@ -113,14 +115,139 @@ const deserializeWithoutExpired = (stored: string): PersistedClient => {
   };
 };
 
-// 保存の容量を超えたら、取得の古い結果から順に外して保存し直す（NFR-002）。
-// 全て外しても保存できなければあきらめ、画面は取得した結果のまま表示する（NFR-005）。
-// ほかの理由の失敗では、結果を外しても直らないため、保存し直さない
-const removeOldestOnQuotaExceeded: PersistRetryer = (props) =>
-  props.error instanceof DOMException &&
-  props.error.name === "QuotaExceededError"
-    ? removeOldestQuery(props)
-    : undefined;
+// 同じ結果（queryHash）は、取得時刻の新しいほうを残す
+const mergeQueries = (
+  current: PersistedClient,
+  stored: PersistedClient,
+): PersistedClient => {
+  const queries = new Map(
+    current.clientState.queries.map((query) => [query.queryHash, query]),
+  );
+  for (const query of stored.clientState.queries) {
+    const kept = queries.get(query.queryHash);
+    if (!kept || query.state.dataUpdatedAt > kept.state.dataUpdatedAt) {
+      queries.set(query.queryHash, query);
+    }
+  }
+  return {
+    ...current,
+    clientState: { ...current.clientState, queries: [...queries.values()] },
+  };
+};
+
+const isQuotaExceeded = (error: unknown): boolean =>
+  error instanceof DOMException && error.name === "QuotaExceededError";
+
+// 保存の直前の読み込みから書き込みまでを、タブどうしで1つずつにするロックの名前
+const SAVE_LOCK_NAME = `${PERSIST_KEY}-save`;
+
+type Release = () => void;
+
+// Web Locks API でロックを取る。使えないブラウザと、上限の時間までに取れないときは、ロックなしで保存する
+const acquireSaveLock = (): Promise<Release> => {
+  if (!("locks" in navigator)) return Promise.resolve(() => undefined);
+  const locks = navigator.locks;
+  return new Promise((granted) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+    }, STORAGE_TIMEOUT_MS);
+    locks
+      .request(
+        SAVE_LOCK_NAME,
+        { signal: controller.signal },
+        () =>
+          new Promise<void>((release) => {
+            clearTimeout(timer);
+            granted(release);
+          }),
+      )
+      .catch(() => {
+        granted(() => undefined);
+      });
+  });
+};
+
+// 別のタブが保存した結果を上書きして消さないよう、保存の直前に保存済みの結果と合わせる（NFR-002）。
+// 読み込みから書き込みまではロックを取り、2つのタブが同時に保存しても、両方の結果を残す。
+// 前の版の結果と、読めない結果は合わせない（NFR-003）。
+// 保存の容量を超えたら、合わせた結果から取得の古い順に外して保存し直す。全て外しても保存できなければあきらめ、
+// 画面は取得した結果のまま表示する（NFR-005）。ほかの理由の失敗では、外しても直らないため保存し直さない
+const createMergingSave = (storage: AsyncStorage) => {
+  // 合わせ終えた結果。外した結果を、保存済みの結果から戻さないよう、2回目からは合わせない
+  const merged = new WeakSet<PersistedClient>();
+  let release: Release | undefined;
+  const unlock = () => {
+    release?.();
+    release = undefined;
+  };
+
+  const mergeWithStored = async (
+    client: PersistedClient,
+  ): Promise<PersistedClient> => {
+    if (merged.has(client)) return client;
+    try {
+      const stored = await storage.getItem(PERSIST_OPTIONS.key);
+      if (!stored) return client;
+      const storedClient = deserializeWithoutExpired(stored);
+      return storedClient.buster === client.buster
+        ? mergeQueries(client, storedClient)
+        : client;
+    } catch {
+      return client;
+    }
+  };
+
+  // ライブラリは serialize の後に必ず setItem を呼ぶ。ロックは serialize で取り、setItem の後に外す
+  const serialize = async (client: PersistedClient): Promise<string> => {
+    release = await acquireSaveLock();
+    try {
+      return serializeLastSuccess(await mergeWithStored(client));
+    } catch (error) {
+      unlock();
+      throw error;
+    }
+  };
+
+  const lockedStorage: AsyncStorage = {
+    ...storage,
+    setItem: async (key, value) => {
+      try {
+        await storage.setItem(key, value);
+      } finally {
+        unlock();
+      }
+    },
+  };
+
+  const retry: AsyncPersistRetryer = async ({
+    persistedClient,
+    error,
+    errorCount,
+  }) => {
+    if (!isQuotaExceeded(error)) return undefined;
+    const smaller = removeOldestQuery({
+      persistedClient: await mergeWithStored(persistedClient),
+      error,
+      errorCount,
+    });
+    if (smaller) merged.add(smaller);
+    return smaller;
+  };
+
+  return { storage: lockedStorage, serialize, retry };
+};
+
+const createPersister = (storage: AsyncStorage | null) => {
+  if (storage === null) {
+    return createAsyncStoragePersister({ storage: null });
+  }
+  return createAsyncStoragePersister({
+    key: PERSIST_OPTIONS.key,
+    deserialize: deserializeWithoutExpired,
+    ...createMergingSave(createTimeoutStorage(storage)),
+  });
+};
 
 type CreatePersistOptionsParams = {
   // null は保存しない
@@ -134,13 +261,7 @@ export const createPersistOptions = ({
   PersistQueryClientOptions,
   "queryClient"
 > => ({
-  persister: createAsyncStoragePersister({
-    storage: storage === null ? null : createTimeoutStorage(storage),
-    key: PERSIST_OPTIONS.key,
-    serialize: serializeLastSuccess,
-    deserialize: deserializeWithoutExpired,
-    retry: removeOldestOnQuotaExceeded,
-  }),
+  persister: createPersister(storage),
   maxAge: PERSIST_MAX_AGE_MS,
   buster: PERSIST_BUSTER,
   dehydrateOptions: {

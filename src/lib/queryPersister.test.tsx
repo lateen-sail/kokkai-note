@@ -8,7 +8,7 @@ import {
 import { render, screen, waitFor } from "@testing-library/react";
 import { clear, get, set } from "idb-keyval";
 import { http, HttpResponse } from "msw";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { fetchSpeeches } from "@/lib/kokkaiClient";
 import { createQueryClient } from "@/lib/queryClient";
@@ -270,8 +270,29 @@ it("[5601] 1日を過ぎた結果の取り直しに失敗しても、前の成�
   );
   secondVisit.unmount();
 
-  renderWithPersist(createQueryClient());
+  const thirdClient = createQueryClient();
+  const thirdVisit = renderWithPersist(thirdClient);
   expect(await screen.findByText("藤井比早之")).toBeInTheDocument();
+
+  // 保存は前の結果と合わせるため、取り直しの失敗の後の保存が次のテストに混ざらないよう、保存を待ってから閉じる
+  await waitFor(() => {
+    expect(
+      thirdClient.getQueryState(["speeches", { any: "物価" }])?.status,
+    ).toBe("error");
+  });
+  const failedAt =
+    thirdClient.getQueryState(["speeches", { any: "物価" }])?.errorUpdatedAt ??
+    0;
+  await waitFor(
+    async () => {
+      const stored = await get<string>(PERSIST_KEY);
+      expect(
+        (JSON.parse(stored ?? "{}") as { timestamp?: number }).timestamp,
+      ).toBeGreaterThanOrEqual(failedAt);
+    },
+    { timeout: PERSIST_WAIT_MS },
+  );
+  thirdVisit.unmount();
 });
 
 it("[5603] 一度も成功していない取得は、失敗の結果を保存しない", async () => {
@@ -489,4 +510,142 @@ it("[5902] 1件も保存できなくても、取得した結果を表示する",
     { timeout: PERSIST_WAIT_MS },
   );
   expect(screen.getByText("藤井比早之")).toBeInTheDocument();
+});
+
+const toClient = (
+  queries: ReturnType<typeof toQuery>[],
+  buster = PERSIST_BUSTER,
+) => ({
+  buster,
+  timestamp: Date.now(),
+  clientState: { mutations: [], queries },
+});
+
+const readSavedQueries = async () =>
+  (
+    JSON.parse((await get<string>(PERSIST_KEY)) ?? "{}") as {
+      clientState: {
+        queries: { queryKey: unknown[]; state: { dataUpdatedAt: number } }[];
+      };
+    }
+  ).clientState.queries.map(({ queryKey, state }) => [
+    queryKey[0],
+    state.dataUpdatedAt,
+  ]);
+
+it("[6001] 2つの QueryClient が別々の結果を保存すると、両方が残る", async () => {
+  const now = Date.now();
+  const firstTab = createPersistOptions();
+  const secondTab = createPersistOptions();
+
+  await firstTab.persister.persistClient(toClient([toQuery("物価", now)]));
+  await secondTab.persister.persistClient(
+    toClient([toQuery("子育て", now - 1000)]),
+  );
+
+  expect(await readSavedQueries()).toEqual(
+    expect.arrayContaining([
+      ["物価", now],
+      ["子育て", now - 1000],
+    ]),
+  );
+  expect(await readSavedQueries()).toHaveLength(2);
+});
+
+it("[6002] 同じ queryKey の結果は、dataUpdatedAt の新しいほうが残る", async () => {
+  const now = Date.now();
+  const firstTab = createPersistOptions();
+  const secondTab = createPersistOptions();
+
+  await firstTab.persister.persistClient(
+    toClient([toQuery("物価", now), toQuery("子育て", now - 5000)]),
+  );
+  // 後に保存するタブは、物価が古く、子育てが新しい
+  await secondTab.persister.persistClient(
+    toClient([toQuery("物価", now - 3000), toQuery("子育て", now - 1000)]),
+  );
+
+  expect(await readSavedQueries()).toEqual(
+    expect.arrayContaining([
+      ["物価", now],
+      ["子育て", now - 1000],
+    ]),
+  );
+  expect(await readSavedQueries()).toHaveLength(2);
+});
+
+it("[6001] 前の版で保存した結果とは合わせない", async () => {
+  const now = Date.now();
+  await createPersistOptions().persister.persistClient(
+    toClient([toQuery("前の版", now)], `${PERSIST_BUSTER}-old`),
+  );
+
+  await createPersistOptions().persister.persistClient(
+    toClient([toQuery("物価", now)]),
+  );
+
+  expect(await readSavedQueries()).toEqual([["物価", now]]);
+});
+
+it("[6001] 合わせた結果が保存の容量を超えると、ほかのタブの結果も含めて古い順に外す", async () => {
+  const now = Date.now();
+  let stored: string | undefined;
+  const storage = createStorage({
+    getItem: () => Promise.resolve(stored),
+    setItem: (_key, value) => {
+      if (readSavedNames(value).length > 2)
+        return Promise.reject(quotaExceeded());
+      stored = value;
+      return Promise.resolve();
+    },
+  });
+
+  await createPersistOptions({ storage }).persister.persistClient(
+    toClient([toQuery("ほかのタブの古い結果", now - 9000)]),
+  );
+  await createPersistOptions({ storage }).persister.persistClient(
+    toClient([toQuery("新しい", now), toQuery("古い", now - 1000)]),
+  );
+
+  expect(readSavedNames(stored ?? "")).toEqual(
+    expect.arrayContaining(["新しい", "古い"]),
+  );
+  expect(readSavedNames(stored ?? "")).toHaveLength(2);
+});
+
+// jsdom には Web Locks API がないため、同じ名前のロックを順に渡すだけの代わりを置く
+const stubLocks = () => {
+  const queues = new Map<string, Promise<unknown>>();
+  Object.defineProperty(navigator, "locks", {
+    configurable: true,
+    value: {
+      request: (name: string, ...args: unknown[]) => {
+        const callback = args.at(-1) as () => Promise<unknown>;
+        const previous = queues.get(name) ?? Promise.resolve();
+        const current = previous.then(callback, callback);
+        queues.set(
+          name,
+          current.catch(() => undefined),
+        );
+        return current;
+      },
+    },
+  });
+  return () => {
+    Reflect.deleteProperty(navigator, "locks");
+  };
+};
+
+it("[6001] 2つのタブが同時に保存しても、両方の結果が残る", async () => {
+  onTestFinished(stubLocks());
+  const now = Date.now();
+  const firstTab = createPersistOptions();
+  const secondTab = createPersistOptions();
+
+  await Promise.all([
+    firstTab.persister.persistClient(toClient([toQuery("物価", now)])),
+    secondTab.persister.persistClient(toClient([toQuery("子育て", now)])),
+  ]);
+
+  expect(await readSavedQueries()).toHaveLength(2);
 });
