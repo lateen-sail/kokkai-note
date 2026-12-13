@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { createRequestQueue, type EnqueueOptions } from "@/lib/requestQueue";
 import type {
@@ -63,7 +63,7 @@ type QueryParams = Record<string, string | number | undefined>;
 type RequestOptions<T> = {
   endpoint: string;
   params: QueryParams;
-  schema: z.ZodType<T>;
+  schema: z.ZodMiniType<T>;
 };
 
 const apiBaseUrl = (): string =>

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 
 import { HOUSES } from "@/types/kokkai";
 
@@ -13,8 +13,8 @@ const speechRecordSchema = z.object({
   date: z.string(),
   speechOrder: z.number(),
   speaker: z.string(),
-  speakerGroup: z.string().nullable(),
-  speakerPosition: z.string().nullable(),
+  speakerGroup: z.nullable(z.string()),
+  speakerPosition: z.nullable(z.string()),
   speech: z.string(),
   speechURL: z.string(),
 });
@@ -35,7 +35,7 @@ const meetingListRecordSchema = z.object({
 });
 
 // meeting の発言には、会議の項目（issueID、nameOfHouse など）が付かない
-const meetingSpeechRecordSchema = speechRecordSchema.omit({
+const meetingSpeechRecordSchema = z.omit(speechRecordSchema, {
   issueID: true,
   nameOfHouse: true,
   nameOfMeeting: true,
@@ -51,23 +51,23 @@ const meetingRecordSchema = z.object({
 const pageFields = {
   numberOfRecords: z.number(),
   // 最後のページでは null
-  nextRecordPosition: z.number().nullable(),
+  nextRecordPosition: z.nullable(z.number()),
 };
 
 // 0件では speechRecord、meetingRecord の項目ごとない
 export const speechResponseSchema = z.object({
   ...pageFields,
-  speechRecord: z.array(speechRecordSchema).optional(),
+  speechRecord: z.optional(z.array(speechRecordSchema)),
 });
 
 export const meetingListResponseSchema = z.object({
   ...pageFields,
-  meetingRecord: z.array(meetingListRecordSchema).optional(),
+  meetingRecord: z.optional(z.array(meetingListRecordSchema)),
 });
 
 export const meetingResponseSchema = z.object({
   ...pageFields,
-  meetingRecord: z.array(meetingRecordSchema).optional(),
+  meetingRecord: z.optional(z.array(meetingRecordSchema)),
 });
 
 export const errorResponseSchema = z.object({

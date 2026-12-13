@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
-import { prettifyError, type ZodType } from "zod";
+import { prettifyError, type ZodMiniType } from "zod/mini";
 
 import {
   errorResponseSchema,
@@ -17,7 +17,7 @@ export type ApiCheck = {
   status: number;
   // 同じリクエストで取った見本のデータ（fixtures/README.md）
   fixture: string;
-  schema: ZodType;
+  schema: ZodMiniType;
 };
 
 type RunApiChecksOptions = {
