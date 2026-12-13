@@ -1,9 +1,11 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import type { QueryState } from "@tanstack/react-query";
-import type {
-  AsyncStorage,
-  PersistedClient,
-  PersistQueryClientOptions,
+import {
+  type AsyncStorage,
+  type PersistedClient,
+  type PersistQueryClientOptions,
+  type PersistRetryer,
+  removeOldestQuery,
 } from "@tanstack/react-query-persist-client";
 import { del, get, set } from "idb-keyval";
 
@@ -111,6 +113,15 @@ const deserializeWithoutExpired = (stored: string): PersistedClient => {
   };
 };
 
+// 保存の容量を超えたら、取得の古い結果から順に外して保存し直す（NFR-002）。
+// 全て外しても保存できなければあきらめ、画面は取得した結果のまま表示する（NFR-005）。
+// ほかの理由の失敗では、結果を外しても直らないため、保存し直さない
+const removeOldestOnQuotaExceeded: PersistRetryer = (props) =>
+  props.error instanceof DOMException &&
+  props.error.name === "QuotaExceededError"
+    ? removeOldestQuery(props)
+    : undefined;
+
 type CreatePersistOptionsParams = {
   // null は保存しない
   storage?: AsyncStorage | null;
@@ -128,6 +139,7 @@ export const createPersistOptions = ({
     key: PERSIST_OPTIONS.key,
     serialize: serializeLastSuccess,
     deserialize: deserializeWithoutExpired,
+    retry: removeOldestOnQuotaExceeded,
   }),
   maxAge: PERSIST_MAX_AGE_MS,
   buster: PERSIST_BUSTER,

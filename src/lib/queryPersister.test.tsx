@@ -390,3 +390,103 @@ it("[5702] 上限の時間の中で遅れて応答すれば、API を呼ばず�
   ).toBeInTheDocument();
   expect(handleRequest).not.toHaveBeenCalled();
 }, 10_000);
+
+const quotaExceeded = () =>
+  new DOMException("保存の容量を超えました", "QuotaExceededError");
+
+const toQuery = (name: string, dataUpdatedAt: number) => ({
+  queryKey: [name],
+  queryHash: JSON.stringify([name]),
+  dehydratedAt: dataUpdatedAt,
+  state: {
+    data: name,
+    dataUpdateCount: 1,
+    dataUpdatedAt,
+    error: null,
+    errorUpdateCount: 0,
+    errorUpdatedAt: 0,
+    fetchFailureCount: 0,
+    fetchFailureReason: null,
+    fetchMeta: null,
+    isInvalidated: false,
+    status: "success" as const,
+    fetchStatus: "idle" as const,
+  },
+});
+
+const readSavedNames = (value: string): unknown[] =>
+  (
+    JSON.parse(value) as { clientState: { queries: { queryKey: unknown[] }[] } }
+  ).clientState.queries.map(({ queryKey }) => queryKey[0]);
+
+it("[5901] 保存の容量を超えると、取得の古い結果から順に外して保存し直す", async () => {
+  // 結果が2件までなら保存できる保存先
+  const saved: string[] = [];
+  const setItem = vi.fn((_key: string, value: string) => {
+    if (readSavedNames(value).length > 2)
+      return Promise.reject(quotaExceeded());
+    saved.push(value);
+    return Promise.resolve();
+  });
+  const persistOptions = createPersistOptions({
+    storage: createStorage({ setItem }),
+  });
+  const now = Date.now();
+
+  await persistOptions.persister.persistClient({
+    buster: PERSIST_BUSTER,
+    timestamp: now,
+    clientState: {
+      mutations: [],
+      queries: [
+        toQuery("新しい", now),
+        toQuery("最も古い", now - 2000),
+        toQuery("古い", now - 1000),
+        toQuery("2番目に古い", now - 1500),
+      ],
+    },
+  });
+
+  expect(saved).toHaveLength(1);
+  expect(readSavedNames(saved[0] ?? "")).toEqual(["新しい", "古い"]);
+  expect(setItem).toHaveBeenCalledTimes(3);
+});
+
+it("[5901] 容量のほかの理由で保存に失敗したときは、結果を外して保存し直さない", async () => {
+  const setItem = vi.fn(() =>
+    Promise.reject(new Error("保存先が壊れています")),
+  );
+  const persistOptions = createPersistOptions({
+    storage: createStorage({ setItem }),
+  });
+  const now = Date.now();
+
+  await persistOptions.persister.persistClient({
+    buster: PERSIST_BUSTER,
+    timestamp: now,
+    clientState: {
+      mutations: [],
+      queries: [toQuery("新しい", now), toQuery("古い", now - 1000)],
+    },
+  });
+
+  expect(setItem).toHaveBeenCalledTimes(1);
+});
+
+it("[5902] 1件も保存できなくても、取得した結果を表示する", async () => {
+  const setItem = vi.fn(() => Promise.reject(quotaExceeded()));
+  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(speechSuccess)));
+  renderWithPersist(
+    createQueryClient(),
+    createPersistOptions({ storage: createStorage({ setItem }) }),
+  );
+
+  expect(await screen.findByText("藤井比早之")).toBeInTheDocument();
+  await waitFor(
+    () => {
+      expect(setItem).toHaveBeenCalled();
+    },
+    { timeout: PERSIST_WAIT_MS },
+  );
+  expect(screen.getByText("藤井比早之")).toBeInTheDocument();
+});
