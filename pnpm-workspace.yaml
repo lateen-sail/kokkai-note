@@ -6,3 +6,10 @@ permissions:
     skills: true
   "@tanstack/router-plugin":
     skills: true
+
+# 承認したスキルのリンク先。どちらも Git から外している。
+# 決めておかないと、エージェントを検出しない CI で ERR_PNPM_NO_AGENT_SKILLS_DIR になる
+skills:
+  dirs:
+    - .agents/skills
+    - .claude/skills
