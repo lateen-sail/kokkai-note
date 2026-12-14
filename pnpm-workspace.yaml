@@ -1,0 +1,15 @@
+# 依存ごとの許可。pnpm 12 が読み、CI と共有して PR で見直す。
+# skills はエージェントのスキルのリンク、build はインストールのスクリプトの実行の許可。
+# pnpm approve で足す。permissions があると、pnpm approve-builds もここに書く
+permissions:
+  "@tanstack/react-router":
+    skills: true
+  "@tanstack/router-plugin":
+    skills: true
+
+# 承認したスキルのリンク先。どちらも Git から外している。
+# 決めておかないと、エージェントを検出しない CI で ERR_PNPM_NO_AGENT_SKILLS_DIR になる
+skills:
+  dirs:
+    - .agents/skills
+    - .claude/skills
