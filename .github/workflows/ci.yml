@@ -48,7 +48,7 @@ jobs:
           allow-dependencies-licenses: pkg:npm/axe-core, pkg:npm/%40axe-core/playwright, pkg:npm/isbot
 
   commitlint:
-    if: github.actor != 'dependabot[bot]'
+    if: ${{ !(startsWith(github.head_ref, 'dependabot/') && github.event.pull_request.user.login == 'dependabot[bot]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
