@@ -98,13 +98,7 @@ export function SpeechCard({
       <div className="flex items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-label font-bold">
-            <Link
-              to="/search"
-              search={{ speaker: speech.speaker }}
-              className={INNER_LINK_CLASS}
-            >
-              {speech.speaker}
-            </Link>
+            <span>{speech.speaker}</span>
             {speech.faction ? (
               <span className="ml-2 font-normal text-subtle-foreground">
                 {speech.faction}

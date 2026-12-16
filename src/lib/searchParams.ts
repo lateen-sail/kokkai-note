@@ -2,9 +2,7 @@ import type { KokkaiQuery } from "@/lib/kokkaiClient";
 import type { ThemeId } from "@/lib/themes";
 
 export type SearchQuery =
-  | { kind: "theme"; theme: ThemeId }
-  | { kind: "keyword"; q: string }
-  | { kind: "speaker"; speaker: string };
+  { kind: "theme"; theme: ThemeId } | { kind: "keyword"; q: string };
 
 export const PERIODS = ["3months", "1year"] as const;
 
@@ -34,7 +32,6 @@ export const DEFAULT_FILTER: SearchFilter = {
 export type SearchParams = {
   theme?: ThemeId | undefined;
   q?: string | undefined;
-  speaker?: string | undefined;
   period?: (typeof PERIODS)[number] | undefined;
   house?: (typeof FILTER_HOUSES)[number] | undefined;
   meeting?: string | undefined;
@@ -47,13 +44,11 @@ const toText = (value: string | undefined): string | undefined => {
   return text === "" ? undefined : text;
 };
 
-// 1つの URL に条件が重なったときは、テーマ、検索語、発言者名の順に先のものを使う
+// 1つの URL に条件が重なったときは、テーマを検索語より先に使う
 export function parseSearchParams(params: SearchParams): SearchQuery | null {
   if (params.theme !== undefined) return { kind: "theme", theme: params.theme };
   const q = toText(params.q);
   if (q !== undefined) return { kind: "keyword", q };
-  const speaker = toText(params.speaker);
-  if (speaker !== undefined) return { kind: "speaker", speaker };
   return null;
 }
 
@@ -63,8 +58,6 @@ export function toSearchParams(query: SearchQuery): SearchParams {
       return { theme: query.theme };
     case "keyword":
       return { q: query.q.trim() };
-    case "speaker":
-      return { speaker: query.speaker.trim() };
   }
 }
 

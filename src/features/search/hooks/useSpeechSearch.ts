@@ -28,12 +28,7 @@ type UseSpeechSearch = (
 const PAGE_SIZE = 20;
 
 const toQuery = (params: SearchQuery): KokkaiQuery => {
-  if (params.kind === "speaker") {
-    // speaker は名前の一部でも当たる。同じ名前の別の人は、カードの会派と院で見分ける
-    return { speaker: params.speaker, maximumRecords: PAGE_SIZE };
-  }
   if (params.kind === "keyword") {
-    // 本文の冒頭に「○<発言者名>君」が入るため、any だけで本文と発言者名の両方を探せる
     return { any: params.q, maximumRecords: PAGE_SIZE };
   }
   const keyword = THEMES.find(({ id }) => id === params.theme)?.keyword;

@@ -283,7 +283,7 @@ it("[2301] 続きの取得に失敗すると、一覧を残したまま、続き
   });
 });
 
-it("[2401] 発言者名の検索結果は、見出しを「発言者：<名前>」にし、その発言者の発言を新しい順に並べる", async () => {
+it("[11602][11604] 廃止した speaker の URL は、条件のない検索結果の画面にし、API に送らない", async () => {
   const requests: URL[] = [];
   server.use(
     http.get(SPEECH_ENDPOINT, ({ request }) => {
@@ -294,35 +294,24 @@ it("[2401] 発言者名の検索結果は、見出しを「発言者：<名前>�
   renderAt("/search?speaker=藤井比早之");
 
   expect(
-    await screen.findByRole("heading", {
-      level: 1,
-      name: "発言者：藤井比早之",
-    }),
+    await screen.findByRole("heading", { level: 1, name: "検索結果" }),
   ).toBeInTheDocument();
-  const list = await screen.findByRole("list", { name: "藤井比早之の発言" });
-  const cards = await within(list).findAllByRole("article");
-  expect(cards.map((card) => card.querySelector("time")?.textContent)).toEqual(
-    twentyRecords.speechRecord.map((record) => record.date),
-  );
-  expect(requests[0]?.searchParams.get("speaker")).toBe("藤井比早之");
-  expect(requests[0]?.searchParams.has("any")).toBe(false);
+  expect(requests).toHaveLength(0);
 });
 
-it("[2402] 発言者名の検索結果の上部には、発言者のプロフィールを出さず、名前と件数だけを出す", async () => {
-  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(twentyRecords)));
-  renderAt("/search?speaker=藤井比早之");
+it("[11604] 検索語と speaker が重なった URL では、検索語だけを API に送る", async () => {
+  const requests: URL[] = [];
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      requests.push(new URL(request.url));
+      return HttpResponse.json(twentyRecords);
+    }),
+  );
+  renderAt("/search?q=物価&speaker=藤井比早之");
 
-  const heading = await screen.findByRole("heading", {
-    level: 1,
-    name: "発言者：藤井比早之",
-  });
-  expect(await screen.findByText("3,645 件の発言")).toBeInTheDocument();
-  const header = heading.closest("section");
-  if (header === null) throw new Error("上部がない");
-  // 絞り込みの操作を除いて見る。会派や役職は、各カードにだけ出す
-  const content = header.cloneNode(true) as HTMLElement;
-  content.querySelector("details")?.remove();
-  expect(content).toHaveTextContent(/^発言者発言者：藤井比早之3,645 件の発言$/);
+  await screen.findByRole("list", { name: "物価の発言" });
+  expect(requests[0]?.searchParams.get("any")).toBe("物価");
+  expect(requests[0]?.searchParams.has("speaker")).toBe(false);
 });
 
 it("[2501] 絞り込みの院を選ぶと、その院の発言で取り直す。すべてのときは院を付けない", async () => {
@@ -377,7 +366,7 @@ it("[2502] URL の絞り込みの条件で取得し、絞り込みに条件と�
   );
 });
 
-it("[2501] 発言者名の検索結果も、会議名で絞り込める", async () => {
+it("[2501] キーワードの検索結果も、会議名で絞り込める", async () => {
   const requests: URL[] = [];
   server.use(
     http.get(SPEECH_ENDPOINT, ({ request }) => {
@@ -385,9 +374,9 @@ it("[2501] 発言者名の検索結果も、会議名で絞り込める", async 
       return HttpResponse.json(twentyRecords);
     }),
   );
-  renderAt("/search?speaker=藤井比早之");
+  renderAt("/search?q=奨学金");
 
-  await screen.findByRole("list", { name: "藤井比早之の発言" });
+  await screen.findByRole("list", { name: "奨学金の発言" });
   fireEvent.click(screen.getByText("絞り込み（期間、院、会議名）"));
   const meeting = screen.getByRole("searchbox", { name: "会議名" });
   fireEvent.change(meeting, { target: { value: "総務委員会" } });
@@ -398,7 +387,7 @@ it("[2501] 発言者名の検索結果も、会議名で絞り込める", async 
       "総務委員会",
     );
   });
-  expect(requests.at(-1)?.searchParams.get("speaker")).toBe("藤井比早之");
+  expect(requests.at(-1)?.searchParams.get("any")).toBe("奨学金");
 });
 
 const STORED_SPEECH: Speech = {

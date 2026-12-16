@@ -118,23 +118,29 @@ test("[2301] 「もっと見る」を押すと続きの発言が末尾に足さ�
   await expect(list.getByRole("listitem").nth(20)).toBeFocused();
 });
 
-test("[2401] 発言カードの発言者名を押すと、見出しが「発言者：<名前>」の検索結果へ移る", async ({
+test("[11601] 発言カードの発言者名は、リンクのない文字で表示する", async ({
   page,
 }) => {
   await page.goto("./search?theme=prices");
 
   const list = page.getByRole("list", { name: "物価・賃金の発言" });
-  const speakerLink = list.getByRole("link", { name: "藤井比早之" }).first();
-  await speakerLink.click();
-
-  await expect(page).toHaveURL(/\/search\?speaker=/);
-  const main = page.getByRole("main");
   await expect(
-    main.getByRole("heading", { level: 1, name: "発言者：藤井比早之" }),
+    list.getByText("藤井比早之", { exact: true }).first(),
   ).toBeVisible();
+  await expect(list.getByRole("link", { name: "藤井比早之" })).toHaveCount(0);
+});
+
+test("[11602] 廃止した speaker の URL は、条件のない検索結果の画面を表示する", async ({
+  page,
+}) => {
+  await page.goto("./search?speaker=藤井比早之");
+
   await expect(
-    page.getByRole("list", { name: "藤井比早之の発言" }).getByRole("article"),
-  ).toHaveCount(3);
+    page
+      .getByRole("main")
+      .getByRole("heading", { level: 1, name: "検索結果", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(0);
 });
 
 test("[2502] 絞り込みの条件が URL に入り、再読み込みしても条件と結果が保たれる", async ({

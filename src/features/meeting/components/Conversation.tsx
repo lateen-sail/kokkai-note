@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Collapsible } from "@/components/my/display/Collapsible";
@@ -40,20 +39,10 @@ const ALIGN_CLASSES: Record<Align, string> = {
 // 既定の値を毎回作り直さないよう、外に置く
 const NO_WORDS: string[] = [];
 
-// 見た目の高さは変えず、::after で押せる領域を広げる（DESIGN.md 6-5）
-const SPEAKER_LINK_CLASS =
-  "relative rounded-sm font-bold text-primary underline-offset-4 after:absolute after:inset-x-0 after:-inset-y-3 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
-
 function SpeakerName({ speech }: { speech: Speech }) {
   return (
     <>
-      <Link
-        to="/search"
-        search={{ speaker: speech.speaker }}
-        className={SPEAKER_LINK_CLASS}
-      >
-        {speech.speaker}
-      </Link>
+      <span className="font-bold text-primary">{speech.speaker}</span>
       {[speech.faction, speech.position].map((text) =>
         text === undefined ? null : (
           <span key={text} className="ml-2 text-caption text-muted-foreground">

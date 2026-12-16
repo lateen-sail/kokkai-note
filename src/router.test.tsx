@@ -52,14 +52,13 @@ it("[1501] 会議のURLの会議のIDを、ルートのパラメータで受け�
 });
 
 it("[1501] 検索結果のURLの検索の条件を、ルートの検索の条件で受け取る", async () => {
-  const router = renderAt("/search?theme=prices&q=物価&speaker=山田");
+  const router = renderAt("/search?theme=prices&q=物価");
 
   // テーマがあると、テーマ名を見出しにする（#21）
   await screen.findByRole("heading", { level: 1, name: "物価・賃金" });
   expect(router.state.location.search).toEqual({
     theme: "prices",
     q: "物価",
-    speaker: "山田",
   });
 });
 

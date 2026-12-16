@@ -69,19 +69,14 @@ it("[3002] 発言を順番どおりに、質問は左、答弁は右、議事進
   }
 });
 
-it("[3003] 発言者名、会派、役職を添え、発言者名から検索結果へ移れる", async () => {
+it("[11601] 発言者名、会派、役職を添え、発言者名はリンクにしない", async () => {
   renderWithProviders(<Conversation speeches={[CHAIR, QUESTION, ANSWER]} />);
 
   const items = await findItems();
   for (const [index, speech] of [CHAIR, QUESTION, ANSWER].entries()) {
     const scope = withinItem(items, index);
-    const link = scope.getByRole("link", { name: speech.speaker });
-    const url = new URL(
-      link.getAttribute("href") ?? "",
-      "https://example.test",
-    );
-    expect(url.pathname).toMatch(/\/search$/);
-    expect(url.searchParams.get("speaker")).toBe(speech.speaker);
+    expect(scope.getByText(speech.speaker)).toBeInTheDocument();
+    expect(scope.queryByRole("link", { name: speech.speaker })).toBeNull();
     expect(scope.getByText(speech.faction ?? "")).toBeInTheDocument();
   }
   expect(withinItem(items, 2).getByText("総務大臣")).toBeInTheDocument();
