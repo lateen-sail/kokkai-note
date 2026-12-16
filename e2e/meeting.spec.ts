@@ -33,12 +33,16 @@ for (const width of [1280, 320]) {
   });
 }
 
-test("[3003] 発言者名を選ぶと、発言者名の検索結果へ移る", async ({ page }) => {
+test("[11601] 会話の発言者名は、リンクのない文字で表示する", async ({
+  page,
+}) => {
   await page.goto(MEETING_URL);
 
-  await page.getByRole("link", { name: "築山信彦", exact: true }).click();
-
-  await expect(page).toHaveURL(/\/kokkai-note\/search\?speaker=/);
+  const name = page.getByText("築山信彦", { exact: true });
+  await expect(name).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "築山信彦", exact: true }),
+  ).toHaveCount(0);
 });
 
 test("[3004] 長い発言は折りたたみ、「続きを読む」で全文を表示する", async ({

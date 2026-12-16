@@ -65,17 +65,15 @@ it("[1902] 本文は原文のまま表示し、一致した語にマーカーを
   expect(mark?.closest("p")?.textContent).toBe(speech.text);
 });
 
-it("[1903] カードは会議の画面へ、発言者名は発言者名の検索結果へ、原文のリンクは会議録へ移る", async () => {
+it("[1903][11601] カードは会議の画面へ、原文のリンクは会議録へ移り、発言者名はリンクにしない", async () => {
   renderWithProviders(<SpeechCard speech={speech} kind="question" />);
 
   const meetingLink = await screen.findByRole("link", {
     name: "予算委員会の会議を開く",
   });
   expect(meetingLink).toHaveAttribute("href", `/meetings/${speech.meetingId}`);
-  expect(screen.getByRole("link", { name: speech.speaker })).toHaveAttribute(
-    "href",
-    `/search?speaker=${encodeURIComponent(speech.speaker)}`,
-  );
+  expect(screen.getByText(speech.speaker)).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: speech.speaker })).toBeNull();
   const sourceLink = screen.getByRole("link", { name: /原文を見る/ });
   expect(sourceLink).toHaveAttribute("href", speech.url);
   expect(sourceLink).toHaveAttribute("target", "_blank");
