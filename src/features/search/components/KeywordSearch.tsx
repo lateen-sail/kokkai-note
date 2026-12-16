@@ -12,7 +12,7 @@ type KeywordSearchProps = {
 // API は空白で区切った語をすべて含む発言を返すため、語ごとにマーカーを引く
 const toWords = (q: string): string[] => q.split(/\s+/).filter(Boolean);
 
-// 検索語を本文か発言者名に含む発言を、新しい順に並べる（FR-003）
+// 検索語を本文に含む発言を、新しい順に並べる（FR-003）
 export function KeywordSearch({
   q,
   filter,

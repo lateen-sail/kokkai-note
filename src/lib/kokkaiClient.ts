@@ -20,7 +20,6 @@ import {
 
 export type KokkaiQuery = {
   any?: string;
-  speaker?: string;
   nameOfHouse?: House;
   nameOfMeeting?: string;
   from?: string;

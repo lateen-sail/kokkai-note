@@ -62,7 +62,7 @@ it("[2101] 取得に失敗すると error を返し、取り直すと読み込�
   expect(result.current.error).toBeNull();
 });
 
-it("[2201] 検索語で、本文と発言者名を含む発言を20件取得する", async () => {
+it("[2201][11604] 検索語で、本文に含む発言を20件取得する。speaker は付けない", async () => {
   const requests: URL[] = [];
   server.use(
     http.get(SPEECH_ENDPOINT, ({ request }) => {
@@ -72,16 +72,15 @@ it("[2201] 検索語で、本文と発言者名を含む発言を20件取得す�
   );
 
   const { result } = renderHook(
-    () => useSpeechSearch({ kind: "keyword", q: "徳永エリ" }),
+    () => useSpeechSearch({ kind: "keyword", q: "奨学金" }),
     { wrapper: createWrapper() },
   );
 
   await waitFor(() => {
     expect(result.current.isPending).toBe(false);
   });
-  // 本文の冒頭に「○徳永エリ君」と発言者名が入るため、any だけで発言者名も探せる
   expect(Object.fromEntries(requests[0]?.searchParams ?? [])).toEqual({
-    any: "徳永エリ",
+    any: "奨学金",
     maximumRecords: "20",
     recordPacking: "json",
   });
