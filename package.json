@@ -8,9 +8,9 @@
     "node": "26.x"
   },
   "scripts": {
-    "dev": "vite",
-    "dev:mock": "VITE_API_MOCKING=enabled vite",
-    "build": "pnpm run licenses && tsr generate && tsc -b && vite build",
+    "dev": "pnpm run data && vite",
+    "dev:mock": "pnpm run data && VITE_API_MOCKING=enabled vite",
+    "build": "pnpm run licenses && pnpm run data && tsr generate && tsc -b && vite build",
     "start": "vite preview --host 127.0.0.1",
     "lint": "tsr generate && eslint .",
     "typecheck": "tsr generate && tsc -b --noEmit",
@@ -24,6 +24,7 @@
     "size": "size-limit",
     "lighthouse": "pnpm dlx @lhci/cli@0.15.1 autorun",
     "check:api": "node --import ./scripts/resolveAlias.ts scripts/checkApi.ts",
+    "data": "node --import ./scripts/resolveAlias.ts scripts/fetchData.ts",
     "licenses": "node scripts/licenses.ts",
     "prepare": "husky"
   },
