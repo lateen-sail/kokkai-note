@@ -50,15 +50,13 @@ const READ_FOCUS = `(() => {
   };
 })()`;
 
-// Tab で移れるはずの要素。見えていて、無効でなく、tabindex が -1 でないもの。
-// 閉じた details の中身は、summary で開いてから移るので数えない
+// Tab で移れるはずの要素。見えていて、無効でなく、tabindex が -1 でないもの
 const COUNT_FOCUSABLE = `[...document.querySelectorAll(
-  'a[href], button, input, select, textarea, summary, [tabindex]'
+  'a[href], button, input, select, textarea, [tabindex]'
 )].filter((el) =>
   !el.disabled &&
   el.getAttribute("tabindex") !== "-1" &&
   !el.closest("[inert], [aria-hidden='true']") &&
-  !(el.closest("details:not([open])") && el.tagName !== "SUMMARY") &&
   el.getClientRects().length > 0 &&
   getComputedStyle(el).visibility !== "hidden"
 ).length`;

@@ -1,4 +1,3 @@
-import { ThemeTag } from "@/components/my/display/ThemeTag";
 import { SearchHeader } from "@/features/search/components/SearchHeader";
 import { SpeechResults } from "@/features/search/components/SpeechResults";
 import { useSpeechSearch } from "@/features/search/hooks/useSpeechSearch";
@@ -22,7 +21,6 @@ export function ThemeSearch({
   return (
     <>
       <SearchHeader
-        label="テーマ"
         total={result.data?.total}
         filter={filter}
         onFilterChange={onFilterChange}
@@ -34,11 +32,7 @@ export function ThemeSearch({
             <span className="text-primary">{theme.name}</span>
           </h1>
         }
-      >
-        <div className="mb-4 flex flex-wrap gap-1.5">
-          <ThemeTag theme={theme} />
-        </div>
-      </SearchHeader>
+      />
       <SpeechResults
         listLabel={`${theme.name}の発言`}
         highlightWords={theme.words}

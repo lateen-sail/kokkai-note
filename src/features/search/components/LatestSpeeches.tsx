@@ -49,12 +49,11 @@ export function LatestSpeeches() {
   const { theme, speeches, isPending, isError, retry } = useLatestSpeeches();
   return (
     <section aria-labelledby={HEADING_ID}>
-      <SectionHeading id={HEADING_ID} icon={MessageCircle}>
-        新しい発言
-      </SectionHeading>
-      <p className="mt-1 mb-4 text-body-sm text-muted-foreground">
-        {`今日は「${theme.name}」の発言です`}
-      </p>
+      <div className="mb-4">
+        <SectionHeading id={HEADING_ID} icon={MessageCircle}>
+          新しい発言
+        </SectionHeading>
+      </div>
       {isPending ? (
         <p
           role="status"
