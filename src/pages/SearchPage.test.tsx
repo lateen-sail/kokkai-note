@@ -77,7 +77,7 @@ it("[2101] 発言カードに、テーマ、質問・答弁の別、テーマの
   ).toContain("物価");
 });
 
-it("[2102] 画面の上部に、テーマ名の見出し、件数、テーマのタグを表示する", async () => {
+it("[2102][11706] 画面の上部に、テーマ名の見出しと件数だけを表示する", async () => {
   server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(twentyRecords)));
   renderAt("/search?theme=prices");
 
@@ -85,9 +85,9 @@ it("[2102] 画面の上部に、テーマ名の見出し、件数、テーマの
     await screen.findByRole("heading", { level: 1, name: "物価・賃金" }),
   ).toBeInTheDocument();
   expect(await screen.findByText("3,645 件の発言")).toBeInTheDocument();
-  expect(
-    within(screen.getByRole("main")).getByRole("link", { name: "物価・賃金" }),
-  ).toHaveAttribute("href", "/search?theme=prices");
+  const main = within(screen.getByRole("main"));
+  expect(main.queryByRole("link", { name: "物価・賃金" })).toBeNull();
+  expect(main.queryByText("テーマ")).toBeNull();
 });
 
 it("[2101] 0件のときは、条件に合う発言がないことを表示する", async () => {
@@ -130,13 +130,14 @@ it("[2201] 検索語の検索結果は、発言を新しい順に並べ、検索
   ).toContain("地方創生");
 });
 
-it("[2202] 見出しに検索語を出し、件数を表示する", async () => {
+it("[2202][11706] 見出しに検索語を出し、件数を表示する", async () => {
   renderAt("/search?q=地方創生");
 
   expect(
     await screen.findByRole("heading", { level: 1, name: "地方創生" }),
   ).toBeInTheDocument();
   expect(await screen.findByText("144,750 件の発言")).toBeInTheDocument();
+  expect(within(screen.getByRole("main")).queryByText("キーワード")).toBeNull();
 });
 
 it("[2201] 空白で区切った検索語は、語ごとにマーカーを引く", async () => {
@@ -327,7 +328,6 @@ it("[2501] 絞り込みの院を選ぶと、その院の発言で取り直す。
   await screen.findByRole("list", { name: "物価・賃金の発言" });
   expect(requests[0]?.searchParams.has("nameOfHouse")).toBe(false);
 
-  fireEvent.click(screen.getByText("絞り込み（期間、院、会議名）"));
   fireEvent.change(screen.getByRole("combobox", { name: "院" }), {
     target: { value: "衆議院" },
   });
@@ -377,7 +377,6 @@ it("[2501] キーワードの検索結果も、会議名で絞り込める", asy
   renderAt("/search?q=奨学金");
 
   await screen.findByRole("list", { name: "奨学金の発言" });
-  fireEvent.click(screen.getByText("絞り込み（期間、院、会議名）"));
   const meeting = screen.getByRole("searchbox", { name: "会議名" });
   fireEvent.change(meeting, { target: { value: "総務委員会" } });
   fireEvent.submit(meeting);

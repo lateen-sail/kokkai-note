@@ -44,25 +44,25 @@ function MeetingContent({
         }
       />
       {themes.length === 0 ? null : (
-        <div className="mb-8">
-          <ThemeChips
-            themes={themes}
-            selected={theme?.id ?? "all"}
-            onSelect={onThemeSelect}
-          />
-        </div>
+        <ThemeChips
+          themes={themes}
+          selected={theme?.id ?? "all"}
+          onSelect={onThemeSelect}
+        />
       )}
       {speeches.length === 0 ? (
         <p className="max-w-[44rem] px-5 py-6 text-center text-label font-bold">
           表示できる発言はありません
         </p>
       ) : (
-        // 絞り込みを変えたときに、開いた発言や件数を持ち越さない
-        <Conversation
-          key={theme?.id ?? "all"}
-          speeches={speeches}
-          theme={theme}
-        />
+        <div className="mt-8">
+          {/* 絞り込みを変えたときに、表示した件数を持ち越さない */}
+          <Conversation
+            key={theme?.id ?? "all"}
+            speeches={speeches}
+            theme={theme}
+          />
+        </div>
       )}
     </>
   );
@@ -95,7 +95,7 @@ export function MeetingPage() {
       ) : null}
       {isError ? <FetchError subject="会議" onRetry={retry} /> : null}
       {meeting === undefined ? null : (
-        // 別の会議へ移ったときに、開いた発言や件数を持ち越さない
+        // 別の会議へ移ったときに、表示した件数を持ち越さない
         <MeetingContent
           key={meeting.id}
           meeting={meeting}
@@ -103,7 +103,11 @@ export function MeetingPage() {
           onThemeSelect={onThemeSelect}
         />
       )}
-      {meeting === undefined && isPending ? <ConversationSkeleton /> : null}
+      {meeting === undefined && isPending ? (
+        <div className="mt-8">
+          <ConversationSkeleton />
+        </div>
+      ) : null}
     </>
   );
 }

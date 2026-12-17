@@ -1,4 +1,4 @@
-import { SourceLink } from "@/features/meeting/components/SourceLink";
+import { SourceLink } from "@/components/my/display/SourceLink";
 import type { Meeting } from "@/types/kokkai";
 
 type MeetingHeaderProps = {
@@ -19,14 +19,17 @@ export function MeetingHeader({ meeting, countLabel }: MeetingHeaderProps) {
         <span aria-hidden="true">・</span>
         <span>{meeting.issue}</span>
       </p>
-      <h1 className="mb-1 text-heading-1 font-bold text-primary">
-        {`${meeting.house} ${meeting.name}`}
-      </h1>
+      {/* 幅が足りないときは、原文へのリンクを見出しの下に折り返す */}
+      <div className="mb-1 flex flex-wrap items-center gap-x-3 text-muted-foreground">
+        <h1 className="text-heading-1 font-bold text-primary">
+          {`${meeting.house} ${meeting.name}`}
+        </h1>
+        <SourceLink href={meeting.url} target="meeting" />
+      </div>
       {/* 絞り込みで件数が変わったことを、読み上げでも伝える */}
       <p role="status" className="text-body-sm text-muted-foreground">
         {countLabel}
       </p>
-      <SourceLink href={meeting.url} label="会議録の原文" />
     </section>
   );
 }

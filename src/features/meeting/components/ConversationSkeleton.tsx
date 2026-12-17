@@ -8,10 +8,7 @@ const ALIGN_CLASSES = ["", "ml-auto", ""];
 // 読み込み中の会話の形を出す。読み上げには別の状態の文で伝えるため、隠す
 export function ConversationSkeleton() {
   return (
-    <div
-      aria-hidden="true"
-      className="grid max-w-[44rem] gap-8 border-t border-input pt-8"
-    >
+    <div aria-hidden="true" className="grid max-w-[44rem] gap-8">
       {ALIGN_CLASSES.map((alignClass, index) => (
         <div
           key={index}

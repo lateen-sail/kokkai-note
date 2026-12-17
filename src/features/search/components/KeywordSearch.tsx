@@ -22,7 +22,6 @@ export function KeywordSearch({
   return (
     <>
       <SearchHeader
-        label="キーワード"
         total={result.data?.total}
         filter={filter}
         onFilterChange={onFilterChange}

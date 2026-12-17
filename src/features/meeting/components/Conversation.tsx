@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 
-import { Collapsible } from "@/components/my/display/Collapsible";
 import { Highlight } from "@/components/my/display/Highlight";
-import { SourceLink } from "@/features/meeting/components/SourceLink";
+import { SourceLink } from "@/components/my/display/SourceLink";
+import { StickyNote } from "@/components/my/display/StickyNote";
 import { getSpeakerRole, type SpeakerRole } from "@/lib/speakerRole";
-import type { Theme } from "@/lib/themes";
+import type { Theme, ThemeId } from "@/lib/themes";
 import type { Speech } from "@/types/kokkai";
 
 type ConversationProps = {
@@ -21,11 +21,6 @@ const ROLES: Record<SpeakerRole, { label: string; align: Align }> = {
   chair: { label: "議事進行", align: "center" },
 };
 
-// 長い発言は最初の5行だけを見せる（FR-013）
-const COLLAPSED_LINES = 5;
-// 議事進行は小さく見せるため、より短くする
-const CHAIR_COLLAPSED_LINES = 2;
-
 // 発言はすべて取得済みだが、100件を超える会議があるため、一度に描く件数を抑える
 const PAGE_SIZE = 50;
 
@@ -33,19 +28,21 @@ const PAGE_SIZE = 50;
 const ALIGN_CLASSES: Record<Align, string> = {
   left: "w-fit max-w-[min(36rem,calc(100%-2rem))]",
   right: "ml-auto w-fit max-w-[min(36rem,calc(100%-2rem))]",
-  center: "mx-auto w-fit max-w-[36rem]",
+  center: "",
 };
 
 // 既定の値を毎回作り直さないよう、外に置く
 const NO_WORDS: string[] = [];
 
-function SpeakerName({ speech }: { speech: Speech }) {
+type SpeakerNameProps = { speech: Speech; affiliationClass?: string };
+
+function SpeakerName({ speech, affiliationClass = "" }: SpeakerNameProps) {
   return (
     <>
-      <span className="font-bold text-primary">{speech.speaker}</span>
+      <span className="font-bold">{speech.speaker}</span>
       {[speech.faction, speech.position].map((text) =>
         text === undefined ? null : (
-          <span key={text} className="ml-2 text-caption text-muted-foreground">
+          <span key={text} className={`ml-2 text-caption ${affiliationClass}`}>
             {text}
           </span>
         ),
@@ -54,36 +51,42 @@ function SpeakerName({ speech }: { speech: Speech }) {
   );
 }
 
-type SpeechTextProps = { text: string; lines: number; theme?: Theme };
-
-// 本文は原文のまま、改行も残して出す
-function SpeechText({ text, lines, theme }: SpeechTextProps) {
-  return (
-    <Collapsible lines={lines}>
-      <p className="wrap-break-word whitespace-pre-line">
-        <Highlight text={text} words={theme?.words ?? NO_WORDS} theme={theme} />
-      </p>
-    </Collapsible>
-  );
-}
+type SpeechTextProps = SpeechProps & {
+  // 本文を置く面と同じ色のテーマ。面と同じ色のマーカーは見えないため、蛍光ペンの色で引く
+  surface?: ThemeId;
+};
 
 type SpeechProps = { speech: Speech; theme?: Theme };
 
+// 本文は原文のまま、改行も残して全文を出す（FR-005）
+function SpeechText({ speech, theme, surface }: SpeechTextProps) {
+  return (
+    <p className="wrap-break-word whitespace-pre-line">
+      <Highlight
+        text={speech.text}
+        words={theme?.words ?? NO_WORDS}
+        theme={theme?.id === surface ? undefined : theme}
+      />
+    </p>
+  );
+}
+
 function ChairSpeech({ speech, theme }: SpeechProps) {
   return (
-    <div className="rounded-lg bg-highlight px-4 pt-2 text-caption text-primary">
-      <p className="text-center">
-        <SpeakerName speech={speech} />
-      </p>
-      <SpeechText
-        text={speech.text}
-        lines={CHAIR_COLLAPSED_LINES}
-        theme={theme}
-      />
-      <p className="text-center">
-        <SourceLink href={speech.url} label="原文" />
-      </p>
-    </div>
+    <StickyNote>
+      <div className="px-6 pt-5 pb-1 text-caption">
+        <p>
+          <SpeakerName speech={speech} />
+        </p>
+        {/* 小さい文字の行が長くなりすぎないよう、幅を抑える */}
+        <div className="max-w-[34rem]">
+          <SpeechText speech={speech} theme={theme} surface="pension" />
+        </div>
+        <p className="text-right">
+          <SourceLink href={speech.url} target="speech" />
+        </p>
+      </div>
+    </StickyNote>
   );
 }
 
@@ -103,23 +106,30 @@ function Bubble({
         >
           {Array.from(speech.speaker)[0]}
         </span>
-        <p className="min-w-0 text-label">
-          <SpeakerName speech={speech} />
+        <p className="min-w-0 text-label text-primary">
+          <SpeakerName
+            speech={speech}
+            affiliationClass="text-muted-foreground"
+          />
         </p>
       </div>
       <div
         className={`rounded-lg border px-5 pt-5 pb-2 text-body-lg shadow-sm ${isAnswer ? "border-transparent bg-secondary" : "border-border bg-background"}`}
       >
-        <SpeechText text={speech.text} lines={COLLAPSED_LINES} theme={theme} />
-        <p className="text-right">
-          <SourceLink href={speech.url} label="原文" />
+        <SpeechText
+          speech={speech}
+          theme={theme}
+          surface={isAnswer ? "diplomacy" : undefined}
+        />
+        <p className="text-right text-muted-foreground">
+          <SourceLink href={speech.url} target="speech" />
         </p>
       </div>
     </>
   );
 }
 
-// 発言を会話の形で並べる。質問は左、答弁は右、議事進行は中央に小さく出す（FR-005）
+// 発言を会話の形で並べる。質問は左、答弁は右、議事進行は幅いっぱいの付箋で出す（FR-005）
 export function Conversation({ speeches, theme }: ConversationProps) {
   const listRef = useRef<HTMLOListElement>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -133,11 +143,7 @@ export function Conversation({ speeches, theme }: ConversationProps) {
 
   return (
     <div className="max-w-[44rem]">
-      <ol
-        ref={listRef}
-        aria-label="発言"
-        className="grid grid-cols-1 gap-8 border-t border-input pt-8"
-      >
+      <ol ref={listRef} aria-label="発言" className="grid grid-cols-1 gap-8">
         {speeches.slice(0, visibleCount).map((speech, index) => {
           const role = getSpeakerRole(speech);
           const { label, align } = ROLES[role];

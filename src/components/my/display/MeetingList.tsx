@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { Fragment, useId } from "react";
 
 import { type Theme, type ThemeId, THEMES } from "@/lib/themes";
@@ -20,16 +20,13 @@ const countFormat = new Intl.NumberFormat("ja-JP");
 
 // 日付だけの文字列は UTC として読まれるため、曜日も UTC で求める
 const weekdayFormat = new Intl.DateTimeFormat("ja-JP", {
-  weekday: "long",
+  weekday: "short",
   timeZone: "UTC",
 });
 
 // 会議名の下線は左から伸ばす。動きを減らす設定では伸ばさずに出す（DESIGN.md 6-4、6-5）
 const TITLE_CLASS =
   "bg-linear-to-r from-primary to-primary bg-[length:0%_1px] bg-left-bottom bg-no-repeat transition-[background-size] duration-[240ms] ease-out-soft group-hover:bg-[length:100%_1px] group-focus-visible:bg-[length:100%_1px] motion-reduce:transition-none";
-
-const ARROW_CLASS =
-  "size-4 shrink-0 text-subtle-foreground transition duration-[240ms] ease-out-soft group-hover:text-primary group-focus-visible:text-primary motion-safe:group-hover:translate-x-1 motion-safe:group-focus-visible:translate-x-1";
 
 // 行を読みやすく保つため、タグの数を抑え、残りは数で示す
 const MAX_THEME_TAGS = 3;
@@ -142,7 +139,6 @@ function MeetingRow({
             {countFormat.format(meeting.speechCount)}
           </span>
         </p>
-        <ArrowRight className={ARROW_CLASS} aria-hidden="true" />
       </Link>
     </li>
   );
@@ -158,12 +154,12 @@ function MeetingGroup({ date, meetings, ...themeTags }: MeetingGroupProps) {
   return (
     <section aria-labelledby={headingId}>
       <h2 id={headingId} className="mb-3 text-primary">
-        <time dateTime={date} className="flex items-baseline gap-2">
+        <time dateTime={date}>
           <span className="font-en text-heading-3 font-bold">
             {date.slice(5).replace("-", "/")}
-          </span>{" "}
+          </span>
           <span className="text-caption font-normal text-subtle-foreground">
-            {weekdayFormat.format(new Date(date))}
+            {`（${weekdayFormat.format(new Date(date))}）`}
           </span>
         </time>
       </h2>

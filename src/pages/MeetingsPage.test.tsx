@@ -57,7 +57,7 @@ it("[2601] 会議を、開催日ごとにまとめて新しい順に表示する
     (await screen.findAllByRole("heading", { level: 2 })).map(
       (heading) => heading.textContent,
     ),
-  ).toEqual(["11/06 金曜日", "10/30 金曜日", "10/28 水曜日"]);
+  ).toEqual(["11/06（金）", "10/30（金）", "10/28（水）"]);
 });
 
 it("[2602] 会議を選ぶと、会議の画面へ移る", async () => {

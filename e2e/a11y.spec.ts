@@ -76,7 +76,6 @@ test("[3703] 入力欄のプレースホルダーのコントラスト比が 4.5
   page,
 }) => {
   await openPage(page, "./search?q=物価", "物価");
-  await page.getByText("絞り込み").click();
 
   const ratios = await page.evaluate<
     { placeholder: string; ratio: number }[]

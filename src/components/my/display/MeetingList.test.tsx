@@ -17,7 +17,7 @@ const MEETING: MeetingSummary = {
   speechCount: 1234,
 };
 
-it("[2601] 会議を開催日ごとにまとめ、渡した順に並べる", async () => {
+it("[2601][11710] 会議を開催日ごとにまとめ、渡した順に並べる", async () => {
   renderWithProviders(
     <MeetingList
       meetings={[
@@ -31,19 +31,20 @@ it("[2601] 会議を開催日ごとにまとめ、渡した順に並べる", asy
   const [newer, older, ...rest] = await screen.findAllByRole("region");
   if (newer === undefined || older === undefined) throw new Error("日付がない");
   expect(rest).toHaveLength(0);
-  expect(newer).toHaveAccessibleName("11/06 金曜日");
+  expect(newer).toHaveAccessibleName("11/06（金）");
   expect(within(newer).getAllByRole("listitem")).toHaveLength(2);
-  expect(older).toHaveAccessibleName("10/30 金曜日");
+  expect(older).toHaveAccessibleName("10/30（金）");
   expect(within(older).getAllByRole("listitem")).toHaveLength(1);
 });
 
-it("[2602] 院、会議名、号、発言数を表示し、会議の画面へのリンクにする", async () => {
+it("[2602][11710] 院、会議名、号、発言数を表示し、会議の画面へのリンクにする", async () => {
   renderWithProviders(<MeetingList meetings={[MEETING]} />);
 
   const link = await screen.findByRole("link", {
     name: "衆議院 議院運営委員会 第7号 発言 1,234 件",
   });
   expect(link).toHaveAttribute("href", "/meetings/122204024X00720261106");
+  expect(link.querySelector(".lucide-arrow-right")).toBeNull();
 });
 
 it("[2903] 会議の行に、関係するテーマのタグを表示する", async () => {

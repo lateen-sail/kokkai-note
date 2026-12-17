@@ -10,6 +10,7 @@ import { renderWithProviders } from "@/test/render";
 import type { Speech } from "@/types/kokkai";
 
 import speechEmpty from "../../../../fixtures/kokkai/speech/empty.json";
+import speechSuccess from "../../../../fixtures/kokkai/speech/success.json";
 
 const SPEECH_ENDPOINT = "https://kokkai.example.test/api/speech";
 
@@ -41,9 +42,29 @@ it("[3301] 今日のテーマの新しい発言を、発言カードで表示す
     // 本文の一致した語にも同じ文字が出ることがあるため、1つ以上あることを確かめる
     expect(within(card).getAllByText(theme.name).length).toBeGreaterThan(0);
   }
-  expect(
-    screen.getByText(`今日は「${theme.name}」の発言です`),
-  ).toBeInTheDocument();
+  expect(screen.queryByText(/^今日は/)).toBeNull();
+});
+
+it("[11709] 新しい発言を4件求め、4件表示する", async () => {
+  const [record] = speechSuccess.speechRecord;
+  const requested: (string | null)[] = [];
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      const count = new URL(request.url).searchParams.get("maximumRecords");
+      requested.push(count);
+      return HttpResponse.json({
+        ...speechSuccess,
+        speechRecord: Array.from({ length: Number(count) }, (_, index) => ({
+          ...record,
+          speechID: `speech-${String(index)}`,
+        })),
+      });
+    }),
+  );
+  renderWithProviders(<LatestSpeeches />);
+
+  expect(await screen.findAllByRole("article")).toHaveLength(4);
+  expect(requested).toEqual(["4"]);
 });
 
 it("[1101] 取得に失敗すると、読み込めなかったことを表示する", async () => {
@@ -124,7 +145,7 @@ it("[5602] 保存した結果の取り直しに失敗すると、保存した発
     "新しい発言を読み込めませんでした",
   );
   expect(within(region).getByText("保存した発言者")).toBeInTheDocument();
-  expect(within(region).getByText("保存した本文")).toBeInTheDocument();
+  expect(within(region).getByText(/保存した本文/)).toBeInTheDocument();
 });
 
 it("[5602] 保存した発言を出したまま取り直すと、読み込み中の表示を添え、成功すると失敗の表示を消す", async () => {

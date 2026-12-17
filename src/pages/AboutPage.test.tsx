@@ -6,12 +6,15 @@ import { renderWithProviders } from "@/test/render";
 
 const findSection = (name: string) => screen.findByRole("region", { name });
 
-it("[3401] 目的、使い方、データの出典、データの更新時期を表示する", async () => {
+it("[3401][11702][11716] 目的、使い方、データの出典、データの更新時期を表示する", async () => {
   renderWithProviders(<AboutPage />);
 
   for (const name of ["使い方", "目的", "データの出典", "データの更新"]) {
     expect(await findSection(name)).toBeInTheDocument();
   }
+  expect(await findSection("使い方")).toHaveTextContent(
+    "発言のカードを選ぶと、その会議を会話の形で読めます。",
+  );
   const source = within(await findSection("データの出典"));
   expect(
     source.getByText(/出典：国立国会図書館『国会会議録検索システム』/),
@@ -22,6 +25,9 @@ it("[3401] 目的、使い方、データの出典、データの更新時期を
   expect(link).toHaveAttribute("href", "https://kokkai.ndl.go.jp/");
   expect(link).toHaveAttribute("target", "_blank");
   expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  expect(
+    link.querySelector(".lucide-square-arrow-up-right-exit"),
+  ).toBeInTheDocument();
 });
 
 it("[3402] 発言の著作権と、非公式であることを、決めた文言で表示する", async () => {

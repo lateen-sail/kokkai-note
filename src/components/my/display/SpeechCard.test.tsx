@@ -62,10 +62,10 @@ it("[1902] 本文は原文のまま表示し、一致した語にマーカーを
   const card = await screen.findByRole("article");
   const mark = card.querySelector("mark");
   expect(mark).toHaveTextContent("賃金");
-  expect(mark?.closest("p")?.textContent).toBe(speech.text);
+  expect(mark?.closest("p")?.textContent).toContain(speech.text);
 });
 
-it("[1903][11601] カードは会議の画面へ、原文のリンクは会議録へ移り、発言者名はリンクにしない", async () => {
+it("[1903][11601][11705] カードは矢印を出さずに会議の画面へ、原文のリンクは会議録へ移り、発言者名はリンクにしない", async () => {
   renderWithProviders(<SpeechCard speech={speech} kind="question" />);
 
   const meetingLink = await screen.findByRole("link", {
@@ -74,7 +74,9 @@ it("[1903][11601] カードは会議の画面へ、原文のリンクは会議�
   expect(meetingLink).toHaveAttribute("href", `/meetings/${speech.meetingId}`);
   expect(screen.getByText(speech.speaker)).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: speech.speaker })).toBeNull();
-  const sourceLink = screen.getByRole("link", { name: /原文を見る/ });
+  const sourceLink = screen.getByRole("link", { name: /^原文/ });
+  expect(sourceLink.closest("p")).toHaveTextContent(/伺います。/);
+  expect(document.querySelector(".lucide-arrow-right")).toBeNull();
   expect(sourceLink).toHaveAttribute("href", speech.url);
   expect(sourceLink).toHaveAttribute("target", "_blank");
   expect(sourceLink).toHaveAttribute("rel", "noopener noreferrer");

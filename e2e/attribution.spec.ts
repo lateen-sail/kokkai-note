@@ -1,38 +1,35 @@
 import { expect, test } from "./support/test";
 
-const DESKTOP = { width: 1280, height: 800 };
-const MOBILE = { width: 390, height: 844 };
-
 const ATTRIBUTION = "出典：国立国会図書館『国会会議録検索システム』";
 
-const PAGES = ["./", "./meetings", "./search?q=物価", "./about"];
+test("[11702] 「このアプリについて」に出典を表示する", async ({ page }) => {
+  await page.goto("./about");
+
+  await expect(page.getByRole("main").getByText(ATTRIBUTION)).toBeVisible();
+});
 
 test.describe("デスクトップ", () => {
-  test.use({ viewport: DESKTOP });
+  test.use({ viewport: { width: 1280, height: 800 } });
 
-  for (const url of PAGES) {
-    test(`[1801] ${url} のサイドバーの下部に出典を表示する`, async ({
-      page,
-    }) => {
-      await page.goto(url);
+  test("[11702] サイドバーに出典を表示しない", async ({ page }) => {
+    await page.goto("./");
 
-      await expect(
-        page.getByRole("complementary").getByText(ATTRIBUTION),
-      ).toBeVisible();
-    });
-  }
+    const sidebar = page.getByRole("complementary");
+    await expect(sidebar.getByRole("search")).toBeVisible();
+    await expect(sidebar.getByText(/出典/)).toHaveCount(0);
+  });
 });
 
 test.describe("モバイル", () => {
-  test.use({ viewport: MOBILE });
+  test.use({ viewport: { width: 390, height: 844 } });
 
-  test("[1801] メニューのパネルの下部に出典を表示する", async ({ page }) => {
+  test("[11702] メニューのパネルに出典を表示しない", async ({ page }) => {
     await page.goto("./");
 
     await page.getByRole("button", { name: "メニューを開く" }).click();
 
-    await expect(
-      page.getByRole("dialog", { name: "メニュー" }).getByText(ATTRIBUTION),
-    ).toBeVisible();
+    const panel = page.getByRole("dialog", { name: "メニュー" });
+    await expect(panel.getByRole("search")).toBeVisible();
+    await expect(panel.getByText(/出典/)).toHaveCount(0);
   });
 });

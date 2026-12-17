@@ -4,13 +4,8 @@ import { expect, it, vi } from "vitest";
 import { SearchFilters } from "@/features/search/components/SearchFilters";
 import { DEFAULT_FILTER } from "@/lib/searchParams";
 
-it("[2501] 「絞り込み」を開くと、期間、院、会議名を指定できる", () => {
+it("[2501][11707] 開く操作なしで、期間、院、会議名を指定できる", () => {
   render(<SearchFilters value={DEFAULT_FILTER} onChange={vi.fn()} />);
-
-  const summary = screen.getByText("絞り込み（期間、院、会議名）");
-  const details = summary.closest("details");
-  expect(details).not.toHaveAttribute("open");
-  fireEvent.click(summary);
 
   const period = screen.getByRole("combobox", { name: "期間" });
   expect(
@@ -62,7 +57,7 @@ it("[2501] 会議名は、Enter で確定したときに条件を変える", () 
   });
 });
 
-it("[2502] 条件が付いているときは、開いた状態で出し、選んだ値を表示する", () => {
+it("[2502] 条件が付いているときは、選んだ値を表示する", () => {
   render(
     <SearchFilters
       value={{ period: "1year", house: "衆議院", meeting: "総務委員会" }}
@@ -70,9 +65,6 @@ it("[2502] 条件が付いているときは、開いた状態で出し、選ん
     />,
   );
 
-  expect(
-    screen.getByText("絞り込み（期間、院、会議名）").closest("details"),
-  ).toHaveAttribute("open");
   expect(screen.getByRole("combobox", { name: "期間" })).toHaveValue("1year");
   expect(screen.getByRole("combobox", { name: "院" })).toHaveValue("衆議院");
   expect(screen.getByRole("searchbox", { name: "会議名" })).toHaveValue(

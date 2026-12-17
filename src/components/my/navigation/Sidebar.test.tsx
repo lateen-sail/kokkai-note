@@ -24,7 +24,7 @@ describe("Sidebar", () => {
       within(menu).getByRole("link", { name: "最近の会議" }),
     ).toHaveAttribute("aria-current", "page");
     expect(
-      within(menu).getByRole("link", { name: "このアプリについて" }),
+      within(sidebar).getByRole("link", { name: "このアプリについて" }),
     ).not.toHaveAttribute("aria-current");
   });
 
@@ -49,14 +49,25 @@ describe("Sidebar", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("[1801] サイドバーの下部に出典を表示する", async () => {
+  it("[11701] 「このアプリについて」をテーマのタグより下に置き、開いているときは面を付けずに選択中にする", async () => {
+    renderWithProviders(<Sidebar />, { route: "/about" });
+
+    const sidebar = await screen.findByRole("complementary");
+    const links = within(sidebar).getAllByRole("link");
+    const about = links.at(-1);
+    expect(about).toHaveAccessibleName("このアプリについて");
+    expect(
+      within(sidebar).getByRole("navigation", { name: "アプリの情報" }),
+    ).toContainElement(about ?? null);
+    expect(about).toHaveAttribute("aria-current", "page");
+    expect(about).toHaveClass("aria-[current=page]:font-bold");
+    expect(about).not.toHaveClass("aria-[current=page]:bg-primary");
+  });
+
+  it("[11702] サイドバーに出典を表示しない", async () => {
     renderWithProviders(<Sidebar />);
 
     const sidebar = await screen.findByRole("complementary");
-    expect(
-      within(sidebar).getByText(
-        "出典：国立国会図書館『国会会議録検索システム』",
-      ),
-    ).toBeInTheDocument();
+    expect(within(sidebar).queryByText(/出典/)).toBeNull();
   });
 });
