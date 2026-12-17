@@ -1,10 +1,10 @@
 import { expect, test } from "./support/test";
 
-test("[1802] APIの取得に失敗すると、その場所だけに取得失敗の表示を出し、ほかの部分は表示を続ける", async ({
+test("[1802][11905] APIの取得に失敗すると、その場所だけに取得失敗の表示を出し、ほかの部分は表示を続ける", async ({
   page,
-  mockApi,
+  mockDailyData,
 }) => {
-  await mockApi("speech", "error");
+  await mockDailyData("themeSpeeches", "error");
 
   await page.goto("./");
 
@@ -21,22 +21,19 @@ test("[1802] APIの取得に失敗すると、その場所だけに取得失敗�
   await expect(page.getByRole("link", { name: "国会ノート" })).toBeVisible();
 });
 
-test("[1803] 再読み込みのボタンを押すと、その部分だけを取得し直して表示する", async ({
+test("[1803][11905] 再読み込みのボタンを押すと、その部分だけを取得し直して表示する", async ({
   page,
-  mockApi,
+  mockDailyData,
 }) => {
-  await mockApi("speech", "error");
+  await mockDailyData("themeSpeeches", "error");
   await page.goto("./");
   const latest = page.getByRole("region", { name: "新しい発言" });
   await expect(latest.getByRole("alert")).toBeVisible();
 
-  await mockApi("speech", "success");
+  await mockDailyData("themeSpeeches", "success");
   const requests: string[] = [];
   page.on("request", (request) => {
-    // 会議の一覧と、テーマの発言数（from がある）の取得は、失敗とは別に続くため数えない
-    const { pathname, searchParams } = new URL(request.url());
-    if (pathname === "/api/speech" && !searchParams.has("from"))
-      requests.push(request.url());
+    if (request.url().includes("/data/")) requests.push(request.url());
   });
   await latest.getByRole("button", { name: "再読み込みする" }).click();
 

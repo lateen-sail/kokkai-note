@@ -35,7 +35,7 @@ test("[2101] 0件のときは、条件に合う発言がないことを表示す
   mockApi,
 }) => {
   await mockApi("speech", "empty");
-  await page.goto("./search?theme=prices");
+  await page.goto("./search?q=物価");
 
   await expect(page.getByText("条件に合う発言はありません")).toBeVisible();
   await expect(page.getByText("0 件の発言")).toBeVisible();
@@ -118,6 +118,39 @@ test("[2301] 「もっと見る」を押すと続きの発言が末尾に足さ�
   );
   await expect(page.getByRole("button", { name: "もっと見る" })).toHaveCount(0);
   await expect(list.getByRole("listitem").nth(20)).toBeFocused();
+});
+
+test("[11904] テーマの「もっと見る」を押すと、続きが API から足され、同じ発言が2回出ない", async ({
+  page,
+}) => {
+  const fixture = JSON.parse(
+    await readFile(path.resolve("fixtures/kokkai/speech/success.json"), "utf8"),
+  ) as { speechRecord: Record<string, unknown>[] };
+  const starts: (string | null)[] = [];
+  await page.route("https://kokkai.ndl.go.jp/api/speech?*", async (route) => {
+    starts.push(new URL(route.request().url()).searchParams.get("startRecord"));
+    // 毎日のデータの3件と同じ発言に続けて、新しい2件を返す
+    await route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: {
+        ...fixture,
+        nextRecordPosition: null,
+        speechRecord: [
+          ...fixture.speechRecord,
+          { ...fixture.speechRecord[0], speechID: "next-1" },
+          { ...fixture.speechRecord[0], speechID: "next-2" },
+        ],
+      },
+    });
+  });
+  await page.goto("./search?theme=prices");
+  const list = page.getByRole("list", { name: "物価・賃金の発言" });
+  await expect(list.getByRole("article")).toHaveCount(3);
+
+  await page.getByRole("button", { name: "もっと見る" }).click();
+
+  await expect(list.getByRole("article")).toHaveCount(5);
+  expect(starts).toEqual(["4"]);
 });
 
 test("[11601] 発言カードの発言者名は、リンクのない文字で表示する", async ({

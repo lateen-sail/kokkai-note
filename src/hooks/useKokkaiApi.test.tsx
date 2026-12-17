@@ -38,12 +38,11 @@ const renderWithSavedData = ({
 };
 
 describe("[1401] 種類ごとの期限", () => {
-  it("[1401] CACHE_POLICY は、会議を30日、ほかを1日にする", () => {
+  it("[1401] CACHE_POLICY は、会議を30日、ほかを1日にし、毎日のデータだけを保存しない", () => {
     expect(CACHE_POLICY).toEqual({
-      meeting: { staleTimeMs: 30 * DAY_MS },
-      speechSearch: { staleTimeMs: DAY_MS },
-      speechCount: { staleTimeMs: DAY_MS },
-      meetingList: { staleTimeMs: DAY_MS },
+      meeting: { staleTimeMs: 30 * DAY_MS, meta: { shouldPersist: true } },
+      speechSearch: { staleTimeMs: DAY_MS, meta: { shouldPersist: true } },
+      dailyData: { staleTimeMs: DAY_MS, meta: { shouldPersist: false } },
     });
   });
 

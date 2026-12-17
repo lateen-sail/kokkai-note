@@ -12,11 +12,12 @@ import { delay, http, HttpResponse } from "msw";
 import { expect, it, vi } from "vitest";
 
 import { createQueryClient } from "@/lib/queryClient";
+import { toDailySpeeches } from "@/mocks/dailyData";
+import { DAILY_ENDPOINTS } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
 import { createAppRouter } from "@/router";
 import type { Speech } from "@/types/kokkai";
 
-import speechEmpty from "../../fixtures/kokkai/speech/empty.json";
 import speechSuccess from "../../fixtures/kokkai/speech/success.json";
 
 const SPEECH_ENDPOINT = "https://kokkai.example.test/api/speech";
@@ -51,8 +52,12 @@ const renderAt = (url: string, queryClient = createQueryClient()) => {
   );
 };
 
-it("[2101] テーマの検索結果は、発言を API の順（新しい順）に20件表示する", async () => {
-  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(twentyRecords)));
+it("[2101] テーマの検索結果は、発言をデータの順（新しい順）に20件表示する", async () => {
+  server.use(
+    http.get(DAILY_ENDPOINTS.speeches, () =>
+      HttpResponse.json(toDailySpeeches(twentyRecords)),
+    ),
+  );
   renderAt("/search?theme=prices");
 
   const list = await screen.findByRole("list", { name: "物価・賃金の発言" });
@@ -78,7 +83,11 @@ it("[2101] 発言カードに、テーマ、質問・答弁の別、テーマの
 });
 
 it("[2102][11706] 画面の上部に、テーマ名の見出しと件数だけを表示する", async () => {
-  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(twentyRecords)));
+  server.use(
+    http.get(DAILY_ENDPOINTS.speeches, () =>
+      HttpResponse.json(toDailySpeeches(twentyRecords)),
+    ),
+  );
   renderAt("/search?theme=prices");
 
   expect(
@@ -91,7 +100,11 @@ it("[2102][11706] 画面の上部に、テーマ名の見出しと件数だけ�
 });
 
 it("[2101] 0件のときは、条件に合う発言がないことを表示する", async () => {
-  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(speechEmpty)));
+  server.use(
+    http.get(DAILY_ENDPOINTS.speeches, () =>
+      HttpResponse.json({ total: 0, items: [] }),
+    ),
+  );
   renderAt("/search?theme=prices");
 
   expect(
@@ -102,7 +115,7 @@ it("[2101] 0件のときは、条件に合う発言がないことを表示す�
 });
 
 it("[2101] 取得に失敗したときは、再読み込みのボタンを表示する", async () => {
-  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
+  server.use(http.get(DAILY_ENDPOINTS.speeches, () => HttpResponse.error()));
   renderAt("/search?theme=prices");
 
   expect(
@@ -315,7 +328,7 @@ it("[11604] 検索語と speaker が重なった URL では、検索語だけを
   expect(requests[0]?.searchParams.has("speaker")).toBe(false);
 });
 
-it("[2501] 絞り込みの院を選ぶと、その院の発言で取り直す。すべてのときは院を付けない", async () => {
+it("[2501][11901] 絞り込みの院を選ぶと、その院の発言を API から取得する", async () => {
   const requests: URL[] = [];
   server.use(
     http.get(SPEECH_ENDPOINT, ({ request }) => {
@@ -326,7 +339,8 @@ it("[2501] 絞り込みの院を選ぶと、その院の発言で取り直す。
   renderAt("/search?theme=prices");
 
   await screen.findByRole("list", { name: "物価・賃金の発言" });
-  expect(requests[0]?.searchParams.has("nameOfHouse")).toBe(false);
+  // 絞り込みのない最初の20件は、毎日のデータから読む
+  expect(requests).toHaveLength(0);
 
   fireEvent.change(screen.getByRole("combobox", { name: "院" }), {
     target: { value: "衆議院" },
@@ -414,11 +428,11 @@ const createStaleQueryClient = (items: Speech[]) => {
 
 it("[9301] 保存した結果の取り直しに失敗すると、取得失敗の表示と保存した発言を両方出す", async () => {
   server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
-  renderAt("/search?theme=prices", createStaleQueryClient([STORED_SPEECH]));
+  renderAt("/search?q=物価", createStaleQueryClient([STORED_SPEECH]));
 
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("発言を読み込めませんでした");
-  const list = screen.getByRole("list", { name: "物価・賃金の発言" });
+  const list = screen.getByRole("list", { name: "物価の発言" });
   expect(within(list).getByText("保存した発言者")).toBeInTheDocument();
   expect(screen.getByText("1 件の発言")).toBeInTheDocument();
   // 長い一覧でも気づけるよう、失敗の表示を一覧の上に出す
@@ -429,7 +443,7 @@ it("[9301] 保存した結果の取り直しに失敗すると、取得失敗の
 
 it("[9301] 保存した結果が0件でも、取り直しの失敗と0件の表示を両方出す", async () => {
   server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
-  renderAt("/search?theme=prices", createStaleQueryClient([]));
+  renderAt("/search?q=物価", createStaleQueryClient([]));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "発言を読み込めませんでした",
@@ -445,7 +459,7 @@ it("[9302] 失敗の後に取り直すと、発言を残したまま読み込み
       return HttpResponse.json(twentyRecords);
     }),
   );
-  renderAt("/search?theme=prices", createStaleQueryClient([STORED_SPEECH]));
+  renderAt("/search?q=物価", createStaleQueryClient([STORED_SPEECH]));
 
   fireEvent.click(
     await screen.findByRole("button", { name: "再読み込みする" }),
@@ -463,10 +477,10 @@ it("[9302] 失敗の後に取り直すと、発言を残したまま読み込み
 
 it("[9303] 保存した結果がなければ、取得失敗の表示だけを出す", async () => {
   server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
-  renderAt("/search?theme=prices");
+  renderAt("/search?q=物価");
 
   expect(await screen.findByRole("alert")).toBeInTheDocument();
-  expect(screen.queryByRole("list", { name: "物価・賃金の発言" })).toBeNull();
+  expect(screen.queryByRole("list", { name: "物価の発言" })).toBeNull();
   expect(screen.queryByText("条件に合う発言はありません")).toBeNull();
 });
 
@@ -480,7 +494,7 @@ it("[9304] 保存から復元した結果を取り直すとき、続きの位置
   );
   const queryKey = ["speechPages", { any: "物価", maximumRecords: PAGE_SIZE }];
   const savedClient = createQueryClient();
-  renderAt("/search?theme=prices", savedClient);
+  renderAt("/search?q=物価", savedClient);
   await screen.findByText("発言者0");
   // 保存と同じように JSON を通すと、undefined は null に変わる
   const restored: unknown = JSON.parse(
@@ -492,7 +506,7 @@ it("[9304] 保存から復元した結果を取り直すとき、続きの位置
   queryClient.setQueryData(queryKey, restored, {
     updatedAt: Date.now() - 2 * 24 * 60 * 60 * 1000,
   });
-  renderAt("/search?theme=prices", queryClient);
+  renderAt("/search?q=物価", queryClient);
 
   await waitFor(
     () => {
@@ -501,4 +515,38 @@ it("[9304] 保存から復元した結果を取り直すとき、続きの位置
     { timeout: 4000 },
   );
   expect(requests[1]?.searchParams.has("startRecord")).toBe(false);
+});
+
+it("[11904] テーマの「もっと見る」を押すと、続きを API から足し、同じ発言を2回出さない", async () => {
+  const requests: URL[] = [];
+  server.use(
+    http.get(DAILY_ENDPOINTS.speeches, () =>
+      HttpResponse.json(toDailySpeeches(pagedRecords(1, 45))),
+    ),
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      requests.push(new URL(request.url));
+      // 朝のデータを作った後に新しい発言が2件増え、続きの位置が2つずれた
+      return HttpResponse.json(pagedRecords(startRecordOf(request) - 2, 47));
+    }),
+  );
+  renderAt("/search?theme=prices");
+
+  const list = await screen.findByRole("list", { name: "物価・賃金の発言" });
+  expect(await within(list).findAllByRole("article")).toHaveLength(PAGE_SIZE);
+  expect(requests).toHaveLength(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "もっと見る" }));
+
+  await waitFor(() => {
+    expect(within(list).getAllByRole("article")).toHaveLength(
+      PAGE_SIZE * 2 - 2,
+    );
+  });
+  expect(requests).toHaveLength(1);
+  expect(Object.fromEntries(requests[0]?.searchParams ?? [])).toEqual({
+    any: "物価",
+    startRecord: "21",
+    maximumRecords: "20",
+    recordPacking: "json",
+  });
 });

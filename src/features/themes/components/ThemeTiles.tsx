@@ -3,9 +3,9 @@ import { ThemeTile } from "@/features/themes/components/ThemeTile";
 import { useThemeCounts } from "@/features/themes/hooks/useThemeCounts";
 import { THEMES } from "@/lib/themes";
 
-// 10のテーマの付箋。件数は届いた順に出し、そろうのを待たずに選べる（FR-001）
+// 10のテーマの付箋。発言数がそろうのを待たずに選べる（FR-001）
 export function ThemeTiles() {
-  const { counts, failedIds, retry } = useThemeCounts();
+  const { counts, isError, retry } = useThemeCounts();
   return (
     <>
       <ul
@@ -19,15 +19,13 @@ export function ThemeTiles() {
           >
             <ThemeTile
               theme={theme}
-              count={counts[theme.id]}
-              isError={failedIds.includes(theme.id)}
+              count={counts?.[theme.id]}
+              isError={isError}
             />
           </li>
         ))}
       </ul>
-      {failedIds.length > 0 ? (
-        <FetchError subject="発言数" onRetry={retry} />
-      ) : null}
+      {isError ? <FetchError subject="発言数" onRetry={retry} /> : null}
     </>
   );
 }

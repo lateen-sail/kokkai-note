@@ -4,10 +4,16 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-export type QueryKind =
-  "meeting" | "speechSearch" | "speechCount" | "meetingList";
+export type QueryKind = "meeting" | "speechSearch" | "dailyData";
 
-type CachePolicy = Record<QueryKind, { staleTimeMs: number }>;
+type CachePolicy = Record<
+  QueryKind,
+  {
+    staleTimeMs: number;
+    // IndexedDB に保存するか。queryPersister が meta から読む
+    meta: { shouldPersist: boolean };
+  }
+>;
 
 type UseKokkaiApiParams<TData> = {
   kind: QueryKind;
@@ -17,12 +23,12 @@ type UseKokkaiApiParams<TData> = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// 会議の本文は後から変わらないため長く、検索結果、件数、会議一覧は新しい会議で変わるため1日にする（NFR-002）
+// 会議の本文は後から変わらないため長く、検索結果は新しい会議で変わるため1日にする。
+// 毎日のデータは、翌日に開いたときに前の日のものを出さないよう、保存しない（NFR-002）
 export const CACHE_POLICY: CachePolicy = {
-  meeting: { staleTimeMs: 30 * DAY_MS },
-  speechSearch: { staleTimeMs: DAY_MS },
-  speechCount: { staleTimeMs: DAY_MS },
-  meetingList: { staleTimeMs: DAY_MS },
+  meeting: { staleTimeMs: 30 * DAY_MS, meta: { shouldPersist: true } },
+  speechSearch: { staleTimeMs: DAY_MS, meta: { shouldPersist: true } },
+  dailyData: { staleTimeMs: DAY_MS, meta: { shouldPersist: false } },
 };
 
 export const useKokkaiApi = <TData>({
@@ -34,4 +40,5 @@ export const useKokkaiApi = <TData>({
     queryKey,
     queryFn,
     staleTime: CACHE_POLICY[kind].staleTimeMs,
+    meta: CACHE_POLICY[kind].meta,
   });

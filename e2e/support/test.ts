@@ -16,14 +16,29 @@ const ENDPOINTS = {
   meeting: { url: `${API_BASE}/meeting?*`, dir: "kokkai/meeting" },
 } as const;
 
+// 毎日のデータは、ビルドで見本から作ったファイルをそのまま読む。失敗の場面だけを差し替える
+const DAILY_FILES = {
+  themeCounts: "**/data/theme-counts.json",
+  themeSpeeches: "**/data/speeches/*.json",
+  dailyMeetings: "**/data/meetings.json",
+} as const;
+
 // 国会会議録APIと同じく、ほかのオリジンからの取得を許す
 const CORS_HEADERS = { "Access-Control-Allow-Origin": "*" };
 
 type Endpoint = keyof typeof ENDPOINTS;
 type Scenario = "success" | "empty" | "error";
 type MockApi = (endpoint: Endpoint, scenario: Scenario) => Promise<void>;
+type DailyFile = keyof typeof DAILY_FILES;
+type MockDailyData = (
+  file: DailyFile,
+  scenario: "success" | "error",
+) => Promise<void>;
 
-export const test = base.extend<{ mockApi: MockApi }>({
+export const test = base.extend<{
+  mockApi: MockApi;
+  mockDailyData: MockDailyData;
+}>({
   mockApi: [
     async ({ page, baseURL }, use) => {
       const appOrigin = new URL(baseURL ?? "").origin;
@@ -48,6 +63,18 @@ export const test = base.extend<{ mockApi: MockApi }>({
       await use(mockApi);
     },
     { auto: true },
+  ],
+  mockDailyData: [
+    async ({ page }, use) => {
+      await use(async (file, scenario) => {
+        await page.route(DAILY_FILES[file], (route) =>
+          scenario === "error"
+            ? route.fulfill({ status: 500 })
+            : route.continue(),
+        );
+      });
+    },
+    { scope: "test" },
   ],
 });
 

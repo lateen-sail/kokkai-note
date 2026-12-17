@@ -3,6 +3,8 @@ import { http, HttpResponse } from "msw";
 import { expect, it, vi } from "vitest";
 
 import { useSpeechSearch } from "@/features/search/hooks/useSpeechSearch";
+import { dailySpeeches } from "@/mocks/dailyData";
+import { DAILY_ENDPOINTS } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
 import { createWrapper } from "@/test/render";
 
@@ -10,9 +12,14 @@ import speechSuccess from "../../../../fixtures/kokkai/speech/success.json";
 
 const SPEECH_ENDPOINT = "https://kokkai.example.test/api/speech";
 
-it("[2101] テーマの代表の語で、新しい順の発言を20件取得する", async () => {
+it("[2101][11901] 絞り込みのないテーマの検索は、毎日のデータから読み、API に送らない", async () => {
   const requests: URL[] = [];
+  const files: unknown[] = [];
   server.use(
+    http.get(DAILY_ENDPOINTS.speeches, ({ params }) => {
+      files.push(params.file);
+      return HttpResponse.json(dailySpeeches);
+    }),
     http.get(SPEECH_ENDPOINT, ({ request }) => {
       requests.push(new URL(request.url));
       return HttpResponse.json(speechSuccess);
@@ -28,19 +35,39 @@ it("[2101] テーマの代表の語で、新しい順の発言を20件取得す�
     expect(result.current.isPending).toBe(false);
   });
   expect(result.current.error).toBeNull();
-  expect(result.current.data?.total).toBe(speechSuccess.numberOfRecords);
-  expect(result.current.data?.items).toHaveLength(
-    speechSuccess.speechRecord.length,
+  expect(result.current.data).toEqual(dailySpeeches);
+  expect(files).toEqual(["prices.json"]);
+  expect(requests).toHaveLength(0);
+});
+
+it("[11901] テーマの代表の語と同じ語のキーワード検索は、毎日のデータを使い回さず API から取得する", async () => {
+  const requests: URL[] = [];
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) => {
+      requests.push(new URL(request.url));
+      return HttpResponse.json(speechSuccess);
+    }),
   );
-  expect(Object.fromEntries(requests[0]?.searchParams ?? [])).toEqual({
-    any: "物価",
-    maximumRecords: "20",
-    recordPacking: "json",
+  const wrapper = createWrapper();
+  const theme = renderHook(
+    () => useSpeechSearch({ kind: "theme", theme: "prices" }),
+    { wrapper },
+  );
+  await waitFor(() => {
+    expect(theme.result.current.data).toBeDefined();
+  });
+
+  renderHook(() => useSpeechSearch({ kind: "keyword", q: "物価" }), {
+    wrapper,
+  });
+
+  await waitFor(() => {
+    expect(requests).toHaveLength(1);
   });
 });
 
 it("[2101] 取得に失敗すると error を返し、取り直すと読み込み中に戻る", async () => {
-  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
+  server.use(http.get(DAILY_ENDPOINTS.speeches, () => HttpResponse.error()));
 
   const { result } = renderHook(
     () => useSpeechSearch({ kind: "theme", theme: "prices" }),
@@ -51,7 +78,9 @@ it("[2101] 取得に失敗すると error を返し、取り直すと読み込�
     expect(result.current.error).not.toBeNull();
   });
 
-  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(speechSuccess)));
+  server.use(
+    http.get(DAILY_ENDPOINTS.speeches, () => HttpResponse.json(dailySpeeches)),
+  );
   result.current.refetch();
 
   await waitFor(() => {
