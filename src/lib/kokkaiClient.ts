@@ -1,6 +1,11 @@
 import { z } from "zod/mini";
 
-import { createRequestQueue, type RequestQueue } from "@/lib/requestQueue";
+import { createBrowserGateStore } from "@/lib/requestGateStore";
+import {
+  BusyError,
+  createRequestQueue,
+  type RequestQueue,
+} from "@/lib/requestQueue";
 import type {
   House,
   Meeting,
@@ -42,7 +47,12 @@ type KokkaiClientOptions = {
 };
 
 export type KokkaiApiErrorKind =
-  "network" | "badRequest" | "server" | "response";
+  | "network"
+  | "badRequest"
+  | "server"
+  | "response"
+  // 混雑や遮断の応答と、そのあと送信を止めている間に求められたとき
+  | "busy";
 
 export class KokkaiApiError extends Error {
   readonly kind: KokkaiApiErrorKind;
@@ -62,11 +72,20 @@ export class KokkaiApiError extends Error {
   }
 }
 
+export const isBusyError = (error: unknown): boolean =>
+  error instanceof KokkaiApiError && error.kind === "busy";
+
 // 会議録情報（出席者や議事日程）の発言の番号。発言として扱わない
 const MEETING_INFO_ORDER = 0;
 const SERVER_ERROR_STATUS = 500;
+// 遮断（403）と混雑（429、503）
+const BUSY_STATUSES = [403, 429, 503];
 // 提供元の負担を小さく保つため、前の応答から空ける時間（NFR-019）
 export const REQUEST_INTERVAL_MS = 3000;
+// 混雑や遮断の応答のあと、送らない時間（NFR-019）
+export const REQUEST_BLOCK_MS = 60_000;
+// 応答がないまま順番を持ち続けて、ほかのタブの送信まで止めないための上限
+const REQUEST_TIMEOUT_MS = 60_000;
 
 type QueryParams = Record<string, string | number | undefined>;
 
@@ -90,14 +109,16 @@ const buildUrl = (
   return url;
 };
 
-const toHttpError = async (response: Response): Promise<KokkaiApiError> => {
+const toHttpError = async (response: Response): Promise<Error> => {
   const body: unknown = await response.json().catch(() => undefined);
   const parsed = errorResponseSchema.safeParse(body);
+  const message = parsed.success
+    ? parsed.data.message
+    : `国会会議録APIが ${response.status} を返しました`;
+  if (BUSY_STATUSES.includes(response.status)) return new BusyError(message);
   return new KokkaiApiError({
     kind: response.status >= SERVER_ERROR_STATUS ? "server" : "badRequest",
-    message: parsed.success
-      ? parsed.data.message
-      : `国会会議録APIが ${response.status} を返しました`,
+    message,
   });
 };
 
@@ -107,7 +128,9 @@ const send = async <T>(
   fetchUrl: typeof fetch,
 ): Promise<T> => {
   const url = buildUrl(baseUrl, endpoint, params);
-  const response = await fetchUrl(url).catch((cause: unknown) => {
+  const response = await fetchUrl(url, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  }).catch((cause: unknown) => {
     throw new KokkaiApiError({
       kind: "network",
       message: "国会会議録APIに接続できませんでした",
@@ -206,7 +229,17 @@ export const createKokkaiClient = ({
   fetch: fetchUrl = fetch,
 }: KokkaiClientOptions): KokkaiClient => {
   const request = <T>(options: RequestOptions<T>): Promise<T> =>
-    queue.enqueue(() => send(options, baseUrl, fetchUrl));
+    queue
+      .enqueue(() => send(options, baseUrl, fetchUrl))
+      .catch((error: unknown) => {
+        throw error instanceof BusyError
+          ? new KokkaiApiError({
+              kind: "busy",
+              message: error.message,
+              cause: error,
+            })
+          : error;
+      });
 
   return {
     fetchSpeeches: async (query) => {
@@ -247,8 +280,12 @@ export const createKokkaiClient = ({
   };
 };
 
-// 画面からの取得は、すべて同じ順番待ちに並べる
-const browserQueue = createRequestQueue({ intervalMs: REQUEST_INTERVAL_MS });
+// 画面からの取得は、ほかのタブの分も含めて、すべて同じ順番待ちに並べる
+const browserQueue = createRequestQueue({
+  intervalMs: REQUEST_INTERVAL_MS,
+  blockMs: REQUEST_BLOCK_MS,
+  store: createBrowserGateStore(),
+});
 
 // Node には import.meta.env がないため、読み込んだときではなく、取得するときに読む
 const browserClient = (): KokkaiClient =>

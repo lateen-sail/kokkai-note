@@ -16,6 +16,17 @@ describe("FetchError", () => {
     ).toBeInTheDocument();
   });
 
+  it("[12004] 混雑のときは、1分ほど待つよう知らせる", () => {
+    render(<FetchError subject="発言" reason="busy" onRetry={() => {}} />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^混み合っています。1分ほど待ってから、もう一度お試しください。/,
+    );
+    expect(
+      screen.getByRole("button", { name: "再読み込みする" }),
+    ).toBeInTheDocument();
+  });
+
   it("[1803] 再読み込みのボタンを押すと、onRetry を呼ぶ", () => {
     const onRetry = vi.fn();
     render(<FetchError subject="新しい発言" onRetry={onRetry} />);

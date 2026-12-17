@@ -76,7 +76,7 @@ export function MeetingPage() {
   // 絞り込みは URL に持たせ、共有や再読み込みでも保つ
   const { theme } = route.useSearch();
   const navigate = route.useNavigate();
-  const { meeting, isPending, isError, retry } = useMeeting(meetingId);
+  const { meeting, isPending, isError, isBusy, retry } = useMeeting(meetingId);
   const onThemeSelect = (value: ThemeId | "all") => {
     void navigate({ search: value === "all" ? {} : { theme: value } });
   };
@@ -93,7 +93,13 @@ export function MeetingPage() {
           会議を読み込んでいます
         </p>
       ) : null}
-      {isError ? <FetchError subject="会議" onRetry={retry} /> : null}
+      {isError ? (
+        <FetchError
+          subject="会議"
+          reason={isBusy ? "busy" : undefined}
+          onRetry={retry}
+        />
+      ) : null}
       {meeting === undefined ? null : (
         // 別の会議へ移ったときに、表示した件数を持ち越さない
         <MeetingContent

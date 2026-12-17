@@ -72,7 +72,7 @@ let outDir: string;
 
 beforeEach(async () => {
   outDir = await mkdtemp(join(tmpdir(), "daily-data-"));
-  vi.useFakeTimers({ toFake: ["setTimeout", "performance"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "performance", "Date"] });
 });
 
 afterEach(async () => {

@@ -57,3 +57,12 @@ it("[3402] プライバシーポリシーを末尾に表示する", async () => 
   expect(within(policy).getByText(/最終更新日/)).toBeInTheDocument();
   expect(screen.getAllByRole("region").at(-1)).toBe(policy);
 });
+
+it("[12002] 送信の間隔のために保存する時刻を、プライバシーポリシーに書く", async () => {
+  renderWithProviders(<AboutPage />);
+
+  const policy = await findSection("プライバシーポリシー");
+  expect(
+    within(policy).getByText(/次に送れる時刻も保存します/),
+  ).toBeInTheDocument();
+});

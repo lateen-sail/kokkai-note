@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { SpeechCard } from "@/components/my/display/SpeechCard";
 import { FetchError } from "@/components/my/feedback/FetchError";
 import { SpeechCardSkeleton } from "@/components/my/feedback/SpeechCardSkeleton";
+import { isBusyError } from "@/lib/kokkaiClient";
 import { getSpeakerRole } from "@/lib/speakerRole";
 import type { Theme } from "@/lib/themes";
 import type { Page, Speech } from "@/types/kokkai";
@@ -28,6 +29,9 @@ const LIST_CLASS = "grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4";
 const BUTTON_CLASS =
   "inline-flex h-12 items-center gap-2 rounded-full border border-input bg-background px-6 text-label font-bold text-primary shadow-sm transition duration-150 ease-out hover:border-primary hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]";
 
+const toReason = (error: Error | null): "busy" | undefined =>
+  isBusyError(error) ? "busy" : undefined;
+
 type LoadMoreProps = {
   hasNext: boolean;
   isFetching: boolean;
@@ -43,7 +47,11 @@ function LoadMore({ hasNext, isFetching, error, onLoad }: LoadMoreProps) {
         {isFetching ? "発言を読み込んでいます" : ""}
       </p>
       {error !== null ? (
-        <FetchError subject="続きの発言" onRetry={onLoad} />
+        <FetchError
+          subject="続きの発言"
+          reason={toReason(error)}
+          onRetry={onLoad}
+        />
       ) : (
         hasNext && (
           <div className="mt-8 flex justify-center">
@@ -160,7 +168,9 @@ export function SpeechResults({
     );
   }
   if (data === undefined) {
-    return <FetchError subject="発言" onRetry={refetch} />;
+    return (
+      <FetchError subject="発言" reason={toReason(error)} onRetry={refetch} />
+    );
   }
   // 一覧は長いため、読み込み中と失敗の表示は、気づけるよう一覧の上に出す
   return (
@@ -170,7 +180,9 @@ export function SpeechResults({
           発言を読み込んでいます
         </p>
       ) : null}
-      {error === null ? null : <FetchError subject="発言" onRetry={refetch} />}
+      {error === null ? null : (
+        <FetchError subject="発言" reason={toReason(error)} onRetry={refetch} />
+      )}
       <SpeechList data={data} {...listProps} />
     </>
   );
