@@ -82,15 +82,15 @@ it("[11601] 発言者名、会派、役職を添え、発言者名はリンク�
   expect(withinItem(items, 2).getByText("総務大臣")).toBeInTheDocument();
 });
 
-it("[3004] 長い発言は折りたたみ、「続きを読む」で全文を出す", async () => {
+it("[11711] 長い発言も折りたたまず、全文を出す", async () => {
   vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(500);
   vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(100);
-  renderWithProviders(<Conversation speeches={[QUESTION]} />);
+  renderWithProviders(<Conversation speeches={[CHAIR, QUESTION, ANSWER]} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "続きを読む" }));
-
+  for (const { text } of [CHAIR, QUESTION, ANSWER]) {
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  }
   expect(screen.queryByRole("button", { name: "続きを読む" })).toBeNull();
-  expect(screen.getByText(QUESTION.text)).toBeInTheDocument();
 });
 
 it("[3005] 各発言の原文を、新しいタブで開く", async () => {

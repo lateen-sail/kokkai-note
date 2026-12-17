@@ -45,22 +45,142 @@ test("[11601] 会話の発言者名は、リンクのない文字で表示する
   ).toHaveCount(0);
 });
 
-test("[3004] 長い発言は折りたたみ、「続きを読む」で全文を表示する", async ({
+test("[11711] すべての発言を全文で表示し、「続きを読む」を出さない", async ({
   page,
 }) => {
   await page.goto(MEETING_URL);
-  const answer = page.locator('[data-role="answer"]');
-  const more = answer.getByRole("button", { name: "続きを読む" });
-  const before = await answer.boundingBox();
+  await expect(page.locator("li[data-role]")).toHaveCount(10);
 
-  await more.click();
-
-  await expect(more).toBeHidden();
-  const after = await answer.boundingBox();
-  expect(after?.height ?? 0).toBeGreaterThan(before?.height ?? 0);
+  await expect(page.getByRole("button", { name: "続きを読む" })).toHaveCount(0);
+  const lastSpeech = meetingSuccess.meetingRecord[0]?.speechRecord.at(-1);
+  if (lastSpeech === undefined) throw new Error("見本の発言がない");
+  await expect(page.locator("li[data-role]").last()).toContainText(
+    lastSpeech.speech.slice(-10).trim(),
+  );
 });
 
-test("[3005] 発言と会議録の原文を、新しいタブで開くリンクがある", async ({
+for (const { reducedMotion, rotate } of [
+  { reducedMotion: "no-preference", rotate: "-1deg" },
+  { reducedMotion: "reduce", rotate: "0deg" },
+] as const) {
+  test(`[11712] 動きの設定が ${reducedMotion} のとき、議事進行の付箋の傾きは ${rotate}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto(MEETING_URL);
+
+    const chair = page.locator('[data-role="chair"]').first();
+    await expect(chair.locator('[data-slot="sticky-note"]')).toHaveCSS(
+      "rotate",
+      rotate,
+    );
+  });
+}
+
+test("[11712] 議事進行を会話の幅いっぱいに出し、「原文」を右に寄せる", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(MEETING_URL);
+  const list = page.getByRole("list", { name: "発言" });
+  const chair = list.locator('[data-role="chair"]').first();
+  await expect(chair).toBeVisible();
+
+  const listBox = await list.boundingBox();
+  const chairBox = await chair.boundingBox();
+  const sourceBox = await chair
+    .getByRole("link", { name: /^原文/ })
+    .boundingBox();
+  if (!listBox || !chairBox || !sourceBox)
+    throw new Error("発言が表示されていない");
+  expect(chairBox.width).toBeCloseTo(listBox.width, 0);
+  // 付箋の右の余白は 24px
+  expect(
+    chairBox.x + chairBox.width - (sourceBox.x + sourceBox.width),
+  ).toBeCloseTo(24, 0);
+});
+
+test("[11712] 幅360で議事進行が長くても、傾いた付箋が画面からはみ出さない", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("https://kokkai.ndl.go.jp/api/meeting?*", async (route) => {
+    const body = JSON.stringify(meetingSuccess).replace(
+      "これより会議を開きます。",
+      "これより会議を開きます。".repeat(300),
+    );
+    await route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      contentType: "application/json",
+      body,
+    });
+  });
+  await page.goto(MEETING_URL);
+  const chairBox = await page
+    .locator('[data-role="chair"]')
+    .first()
+    .boundingBox();
+  expect(chairBox?.height ?? 0).toBeGreaterThan(2000);
+
+  expect(
+    await page.evaluate<number>("document.documentElement.scrollWidth"),
+  ).toBe(360);
+});
+
+test("[11713] 会議名の横に「原文」を出し、幅が足りないときは見出しの下に折り返す", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(MEETING_URL);
+  const heading = page.getByRole("heading", { level: 1 });
+  const source = page.getByRole("link", { name: /^会議録の原文/ });
+  await expect(source).toBeVisible();
+
+  const wideHeading = await heading.boundingBox();
+  const wideSource = await source.boundingBox();
+  if (!wideHeading || !wideSource) throw new Error("見出しが表示されていない");
+  expect(wideSource.x).toBeGreaterThan(wideHeading.x + wideHeading.width);
+  expect(wideSource.y).toBeLessThan(wideHeading.y + wideHeading.height);
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  const narrowHeading = await heading.boundingBox();
+  const narrowSource = await source.boundingBox();
+  if (!narrowHeading || !narrowSource)
+    throw new Error("見出しが表示されていない");
+  expect(narrowSource.y).toBeGreaterThanOrEqual(
+    narrowHeading.y + narrowHeading.height,
+  );
+});
+
+test("[11714] テーマの切り替えと最初の発言の間に線を出さず、32px 空ける", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("https://kokkai.ndl.go.jp/api/meeting?*", async (route) => {
+    const body = JSON.stringify(meetingSuccess).replace(
+      "○築山事務総長　",
+      "○築山事務総長　物価について、",
+    );
+    await route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      contentType: "application/json",
+      body,
+    });
+  });
+  await page.goto(MEETING_URL);
+  const list = page.getByRole("list", { name: "発言" });
+  await expect(list).toHaveCSS("border-top-width", "0px");
+
+  const chips = await page
+    .getByRole("group", { name: "テーマの絞り込み" })
+    .boundingBox();
+  const first = await page.locator("li[data-role]").first().boundingBox();
+  if (!chips || !first) throw new Error("会議が表示されていない");
+  expect(first.y - (chips.y + chips.height)).toBeCloseTo(32, 0);
+});
+
+test("[3005][11715] 発言と会議録の原文を、新しいタブで開くリンクがある", async ({
   page,
 }) => {
   await page.goto(MEETING_URL);
@@ -68,6 +188,9 @@ test("[3005] 発言と会議録の原文を、新しいタブで開くリンク�
 
   await expect(links).toHaveCount(11);
   for (const link of await links.all()) {
+    await expect(
+      link.locator(".lucide-square-arrow-up-right-exit"),
+    ).toHaveCount(1);
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   }

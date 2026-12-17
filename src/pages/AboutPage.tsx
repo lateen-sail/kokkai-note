@@ -1,21 +1,18 @@
 import {
   BookOpen,
   Copyright,
-  ExternalLink,
   Info,
   Lightbulb,
   type LucideIcon,
   RefreshCw,
+  SquareArrowUpRightExit,
 } from "lucide-react";
-import { type CSSProperties, type ReactNode, useId } from "react";
+import { type ReactNode, useId } from "react";
+
+import { StickyNote } from "@/components/my/display/StickyNote";
 
 const PANEL_CLASS =
   "rounded-lg border border-border bg-background p-6 shadow-sm";
-
-// 付箋の使い方。テーマの色のうち、黄色に近い年金の色を借りる
-const NOTE_COLORS = {
-  "--note-accent": "var(--theme-pension-accent)",
-} as CSSProperties;
 
 type ExternalAnchorProps = { href: string; children: string };
 
@@ -28,7 +25,10 @@ function ExternalAnchor({ href, children }: ExternalAnchorProps) {
       className="inline-flex min-h-11 items-center gap-1 rounded-sm font-bold text-primary underline decoration-highlight decoration-4 underline-offset-2 hover:decoration-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       {children}
-      <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+      <SquareArrowUpRightExit
+        className="size-3.5 shrink-0"
+        aria-hidden="true"
+      />
       <span className="sr-only">（新しいタブで開きます）</span>
     </a>
   );
@@ -55,21 +55,17 @@ function Panel({ title, icon: Icon, children }: PanelProps) {
 function HowToUse() {
   const headingId = useId();
   return (
-    <section
-      aria-labelledby={headingId}
-      style={NOTE_COLORS}
-      className="relative mb-10 max-w-[36rem] -rotate-1 rounded-sm bg-theme-pension p-6 text-theme-pension-foreground shadow-md motion-reduce:rotate-0"
-    >
-      <span
-        className="absolute -top-2 left-1/2 h-4 w-16 -translate-x-1/2 -rotate-3 bg-(--note-accent)/60 shadow-sm"
-        aria-hidden="true"
-      />
-      <h2 id={headingId} className="mb-1 text-label font-bold">
-        使い方
-      </h2>
-      <p>
-        気になるテーマの付箋を選ぶと、そのテーマの発言が新しい順に並びます。発言の矢印を選ぶと、その会議を会話の形で読めます。
-      </p>
+    <section aria-labelledby={headingId} className="mb-10 max-w-[36rem]">
+      <StickyNote>
+        <div className="p-6">
+          <h2 id={headingId} className="mb-1 text-label font-bold">
+            使い方
+          </h2>
+          <p>
+            気になるテーマの付箋を選ぶと、そのテーマの発言が新しい順に並びます。発言のカードを選ぶと、その会議を会話の形で読めます。
+          </p>
+        </div>
+      </StickyNote>
     </section>
   );
 }
