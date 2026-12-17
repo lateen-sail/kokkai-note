@@ -1,10 +1,6 @@
 import { z } from "zod/mini";
 
-import {
-  createRequestQueue,
-  type EnqueueOptions,
-  type RequestQueue,
-} from "@/lib/requestQueue";
+import { createRequestQueue, type RequestQueue } from "@/lib/requestQueue";
 import type {
   House,
   Meeting,
@@ -33,14 +29,8 @@ export type KokkaiQuery = {
 };
 
 export type KokkaiClient = {
-  fetchSpeeches: (
-    query: KokkaiQuery,
-    enqueueOptions?: EnqueueOptions,
-  ) => Promise<Page<Speech>>;
-  fetchMeetingList: (
-    query: KokkaiQuery,
-    enqueueOptions?: EnqueueOptions,
-  ) => Promise<Page<MeetingSummary>>;
+  fetchSpeeches: (query: KokkaiQuery) => Promise<Page<Speech>>;
+  fetchMeetingList: (query: KokkaiQuery) => Promise<Page<MeetingSummary>>;
   fetchMeeting: (meetingId: string) => Promise<Meeting>;
 };
 
@@ -215,31 +205,26 @@ export const createKokkaiClient = ({
   queue,
   fetch: fetchUrl = fetch,
 }: KokkaiClientOptions): KokkaiClient => {
-  const request = <T>(
-    options: RequestOptions<T>,
-    enqueueOptions?: EnqueueOptions,
-  ): Promise<T> =>
-    queue.enqueue(() => send(options, baseUrl, fetchUrl), enqueueOptions);
+  const request = <T>(options: RequestOptions<T>): Promise<T> =>
+    queue.enqueue(() => send(options, baseUrl, fetchUrl));
 
   return {
-    fetchSpeeches: async (query, enqueueOptions) => {
-      const response = await request(
-        { endpoint: "speech", params: query, schema: speechResponseSchema },
-        enqueueOptions,
-      );
+    fetchSpeeches: async (query) => {
+      const response = await request({
+        endpoint: "speech",
+        params: query,
+        schema: speechResponseSchema,
+      });
       const records = response.speechRecord ?? [];
       return toPage(response, records.filter(isSpeech).map(toSpeech));
     },
 
-    fetchMeetingList: async (query, enqueueOptions) => {
-      const response = await request(
-        {
-          endpoint: "meeting_list",
-          params: query,
-          schema: meetingListResponseSchema,
-        },
-        enqueueOptions,
-      );
+    fetchMeetingList: async (query) => {
+      const response = await request({
+        endpoint: "meeting_list",
+        params: query,
+        schema: meetingListResponseSchema,
+      });
       const records = response.meetingRecord ?? [];
       return toPage(response, records.map(toMeetingSummary));
     },
