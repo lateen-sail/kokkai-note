@@ -133,6 +133,15 @@ it("[3001] 取得に失敗すると、取得失敗の表示を出す", async () 
   );
 });
 
+it("[12004] 混雑のときは、1分ほど待つよう知らせる", async () => {
+  server.use(http.get(ENDPOINT, () => new HttpResponse(null, { status: 503 })));
+  renderMeeting();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "混み合っています。1分ほど待ってから、もう一度お試しください。",
+  );
+});
+
 it("[3001] 保存した会議の取り直しに失敗すると、取得失敗の表示と保存した会議を両方出す", async () => {
   server.use(http.get(ENDPOINT, () => HttpResponse.error()));
   const stored: Meeting = {

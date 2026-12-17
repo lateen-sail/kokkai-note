@@ -550,3 +550,33 @@ it("[11904] テーマの「もっと見る」を押すと、続きを API から
     recordPacking: "json",
   });
 });
+
+it("[12004][12006] 混雑のときは、保存した発言を残したまま、1分ほど待つよう知らせる", async () => {
+  server.use(
+    http.get(SPEECH_ENDPOINT, () => new HttpResponse(null, { status: 503 })),
+  );
+  renderAt("/search?q=物価", createStaleQueryClient([STORED_SPEECH]));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "混み合っています。1分ほど待ってから、もう一度お試しください。",
+  );
+  expect(screen.getByText("保存した発言者")).toBeInTheDocument();
+});
+
+it("[12004] 続きの取得が混雑したときも、続きの場所で1分ほど待つよう知らせる", async () => {
+  server.use(
+    http.get(SPEECH_ENDPOINT, ({ request }) =>
+      startRecordOf(request) === 1
+        ? HttpResponse.json(pagedRecords(1, 45))
+        : new HttpResponse(null, { status: 429 }),
+    ),
+  );
+  renderAt("/search?q=物価");
+
+  fireEvent.click(await screen.findByRole("button", { name: "もっと見る" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "混み合っています。",
+  );
+  expect(screen.getAllByRole("article")).toHaveLength(PAGE_SIZE);
+});

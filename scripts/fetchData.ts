@@ -11,9 +11,11 @@ import { fetchRecentMeetingPages } from "@/features/meeting/utils/recentMeetings
 import {
   createKokkaiClient,
   type KokkaiClient,
+  REQUEST_BLOCK_MS,
   REQUEST_INTERVAL_MS,
 } from "@/lib/kokkaiClient";
-import { createRequestQueue } from "@/lib/requestQueue";
+import { createMemoryGateStore } from "@/lib/requestGateStore";
+import { createRequestQueue, type RequestQueue } from "@/lib/requestQueue";
 import { DEFAULT_FILTER, toFilterQuery } from "@/lib/searchParams";
 import { type ThemeId, THEMES } from "@/lib/themes";
 import {
@@ -58,6 +60,13 @@ const fetchFixture = async (
   return new Response(await readFile(new URL(file, FIXTURES), "utf8"));
 };
 
+const createQueue = (intervalMs: number): RequestQueue =>
+  createRequestQueue({
+    intervalMs,
+    blockMs: REQUEST_BLOCK_MS,
+    store: createMemoryGateStore(),
+  });
+
 // 本物の API に送るのは、本番のビルドだけにする
 const isProduction = ({ VERCEL_ENV }: BuildEnv): boolean =>
   VERCEL_ENV === "production";
@@ -69,7 +78,7 @@ const createClient = ({
   if (!isProduction(env)) {
     return createKokkaiClient({
       baseUrl: FIXTURE_BASE_URL,
-      queue: createRequestQueue({ intervalMs: 0 }),
+      queue: createQueue(0),
       fetch: fetchFixture,
     });
   }
@@ -78,7 +87,7 @@ const createClient = ({
   }
   return createKokkaiClient({
     baseUrl: env.VITE_KOKKAI_API_BASE,
-    queue: createRequestQueue({ intervalMs: REQUEST_INTERVAL_MS }),
+    queue: createQueue(REQUEST_INTERVAL_MS),
     fetch: fetchUrl,
   });
 };

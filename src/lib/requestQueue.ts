@@ -1,83 +1,81 @@
+import type { RequestGateStore } from "@/lib/requestGateStore";
+
 export type RequestQueueOptions = {
   intervalMs: number;
-};
-
-// 高い順。low は、利用者の操作を待たせたくない裏の取得に付ける。
-// lowest は、件数が多く、ほかの裏の取得も待たせたくないものに付ける
-const PRIORITIES = ["normal", "low", "lowest"] as const;
-
-export type RequestPriority = (typeof PRIORITIES)[number];
-
-export type EnqueueOptions = {
-  priority?: RequestPriority;
+  // 混雑の応答のあと、送らない時間
+  blockMs: number;
+  store: RequestGateStore;
 };
 
 export type RequestQueue = {
-  enqueue: <T>(task: () => Promise<T>, options?: EnqueueOptions) => Promise<T>;
+  enqueue: <T>(task: () => Promise<T>) => Promise<T>;
 };
+
+// 提供元の混雑や遮断を表す。task が投げると送信を止め、止めている間に求められたときも投げる
+export class BusyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BusyError";
+  }
+}
 
 const wait = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
 
+// 端末の時計が少し戻っても間隔を守れるよう、残りは maxMs までとして待つ。
+// 大きく戻ったときは、止まり続けないよう、保存した時刻を使わない
+const MAX_CLOCK_SHIFT_RATIO = 2;
+
+// time までの残り
+const restUntil = (time: number | undefined, maxMs: number): number => {
+  if (time === undefined) return 0;
+  const restMs = time - Date.now();
+  if (restMs > maxMs * MAX_CLOCK_SHIFT_RATIO) return 0;
+  return Math.min(Math.max(restMs, 0), maxMs);
+};
+
 // 前のリクエストが終わってから次を始め、応答から intervalMs 以上空ける。失敗した応答も1件として数える。
-// 待っている中では、優先度の高いものを先に送り、同じ優先度では頼んだ順に送る
+// 混雑の応答のあとは、blockMs のあいだ送らずに失敗させる（NFR-019）
 export const createRequestQueue = ({
   intervalMs,
+  blockMs,
+  store,
 }: RequestQueueOptions): RequestQueue => {
-  const waiting: Record<RequestPriority, (() => Promise<void>)[]> = {
-    normal: [],
-    low: [],
-    lowest: [],
-  };
-  let isRunning = false;
-  let lastSettledAt: number | undefined;
-
-  const hasWaiting = (): boolean =>
-    PRIORITIES.some((priority) => waiting[priority].length > 0);
-
-  const takeNext = () => {
-    const priority = PRIORITIES.find((key) => waiting[key].length > 0);
-    return priority === undefined ? undefined : waiting[priority].shift();
+  const isBlocked = (): boolean =>
+    restUntil(store.read()?.blockedUntil, blockMs) > 0;
+  const throwIfBlocked = () => {
+    if (isBlocked()) throw new BusyError("混雑のため、送信を止めています");
   };
 
-  const waitInterval = async (): Promise<void> => {
-    if (lastSettledAt === undefined) return;
-    const restMs = lastSettledAt + intervalMs - performance.now();
-    if (restMs > 0) await wait(restMs);
-  };
-
-  const runAll = async (): Promise<void> => {
-    isRunning = true;
-    // 同じ時に頼まれたものがそろってから選ぶ
-    await Promise.resolve();
-    while (hasWaiting()) {
-      await waitInterval();
-      // 待っている間に頼まれた通常のものも先に送れるよう、送る直前に選ぶ
-      const run = takeNext();
-      await run?.();
-      lastSettledAt = performance.now();
+  const send = async <T>(task: () => Promise<T>): Promise<T> => {
+    throwIfBlocked();
+    const restMs = restUntil(store.read()?.nextAllowedAt, intervalMs);
+    if (restMs > 0) {
+      await wait(restMs);
+      // ロックを使えないと、待つ間にほかのタブが混雑の応答を受けることがある
+      throwIfBlocked();
     }
-    isRunning = false;
+    // 応答の前にタブを閉じても間隔が残るよう、送る前にも書く
+    store.write({ nextAllowedAt: Date.now() + intervalMs });
+    let isBusy = false;
+    try {
+      return await task();
+    } catch (error) {
+      isBusy = error instanceof BusyError;
+      throw error;
+    } finally {
+      // 応答を待つ間に、ほかのタブが書いた停止は消さない
+      const blockedUntil = isBusy
+        ? Date.now() + blockMs
+        : store.read()?.blockedUntil;
+      store.write({
+        nextAllowedAt: Date.now() + intervalMs,
+        ...(blockedUntil === undefined ? {} : { blockedUntil }),
+      });
+    }
   };
 
-  const enqueue = <T>(
-    task: () => Promise<T>,
-    { priority = "normal" }: EnqueueOptions = {},
-  ): Promise<T> =>
-    new Promise<T>((resolve, reject) => {
-      waiting[priority].push(async () => {
-        try {
-          resolve(await task());
-        } catch (error) {
-          // 呼び出し元へ、投げられたものをそのまま渡す
-          // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
-          reject(error);
-        }
-      });
-      if (!isRunning) void runAll();
-    });
-
-  return { enqueue };
+  return { enqueue: (task) => store.runExclusive(() => send(task)) };
 };

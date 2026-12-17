@@ -2,6 +2,7 @@ import { http, HttpResponse, type JsonBodyType } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  createKokkaiClient,
   fetchMeeting,
   fetchMeetingList,
   fetchSpeeches,
@@ -326,6 +327,24 @@ describe("KokkaiApiError", () => {
     expect(error).toMatchObject({ kind: "network" });
   });
 
+  it("[12001] 本文の途中で切れたとき、kind が network になる", async () => {
+    const body = new ReadableStream({
+      start: (controller) => {
+        controller.error(new DOMException("", "TimeoutError"));
+      },
+    });
+    const queue = { enqueue: <T>(task: () => Promise<T>) => task() };
+    const client = createKokkaiClient({
+      baseUrl: "https://example.com/",
+      queue,
+      fetch: () => Promise.resolve(new Response(body)),
+    });
+
+    await expect(client.fetchSpeeches({ any: "物価" })).rejects.toMatchObject({
+      kind: "network",
+    });
+  });
+
   it("[904] 条件の誤りの応答で、kind が badRequest になる", async () => {
     respondJson(
       "speech",
@@ -346,10 +365,10 @@ describe("KokkaiApiError", () => {
     });
   });
 
-  it("[904] 500番台の応答で、kind が server になる", async () => {
+  it("[904] 混雑ではない500番台の応答で、kind が server になる", async () => {
     respondWith(
       "meeting_list",
-      () => new HttpResponse("Service Unavailable", { status: 503 }),
+      () => new HttpResponse("Internal Server Error", { status: 500 }),
     );
 
     await expect(fetchMeetingList({ any: "物価" })).rejects.toMatchObject({
@@ -377,6 +396,20 @@ describe("KokkaiApiError", () => {
     });
   });
 });
+
+it.each([403, 429, 503])(
+  "[12003] %d の応答で、kind が busy になる",
+  async (status) => {
+    respondWith("speech", () => new HttpResponse(null, { status }));
+
+    const error = await fetchSpeeches({ any: "物価" }).catch(
+      (reason: unknown) => reason,
+    );
+
+    expect(error).toBeInstanceOf(KokkaiApiError);
+    expect(error).toMatchObject({ kind: "busy" });
+  },
+);
 
 describe("見本のデータ", () => {
   it("[1001] speech の成功と0件の見本が、応答のスキーマを通る", () => {
@@ -451,7 +484,7 @@ describe("順番待ち", () => {
   });
 
   it("[1202] 同時に取得しても、1件ずつ、前の応答から3秒以上空けて送る", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "performance"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
     // 単体テストでは順番待ちを素通りさせているため、本物に戻した kokkaiClient を読み直す
     vi.doUnmock("@/lib/requestQueue");
     vi.resetModules();
