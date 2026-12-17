@@ -3,6 +3,7 @@ import {
   RECENT_DAYS,
 } from "@/features/meeting/utils/recentMeetings";
 import { useKokkaiApi } from "@/hooks/useKokkaiApi";
+import { fetchMeetingList } from "@/lib/kokkaiClient";
 import type { MeetingSummary } from "@/types/kokkai";
 
 type UseRecentMeetings = () => {
@@ -14,11 +15,12 @@ type UseRecentMeetings = () => {
 
 // API は会議名の順に返すため、すべて取ってから開催日の新しい順に並べる
 const fetchRecentMeetings = async (): Promise<MeetingSummary[]> => {
-  const meetings = await fetchRecentMeetingPages(
-    {},
+  const meetings = await fetchRecentMeetingPages({
+    fetchMeetingList,
+    today: new Date(),
     // ホームでも裏で取得するため、発言や検索の取得を待たせない
-    { priority: "low" },
-  );
+    enqueueOptions: { priority: "low" },
+  });
   return meetings.toSorted((a, b) => b.date.localeCompare(a.date));
 };
 

@@ -11,6 +11,7 @@ import {
   RECENT_DAYS,
 } from "@/features/meeting/utils/recentMeetings";
 import { CACHE_POLICY } from "@/hooks/useKokkaiApi";
+import { fetchMeetingList } from "@/lib/kokkaiClient";
 import { THEMES } from "@/lib/themes";
 
 type UseMeetingThemes = () => {
@@ -23,11 +24,13 @@ type UseMeetingThemes = () => {
 
 // 語を含む会議の ID だけを残す。保存する量を小さくするため、会議の情報は持たない
 const fetchMeetingIds = async (word: string): Promise<string[]> => {
-  const meetings = await fetchRecentMeetingPages(
-    { any: word },
+  const meetings = await fetchRecentMeetingPages({
+    fetchMeetingList,
+    today: new Date(),
+    condition: { any: word },
     // 14語を順に取るため1分ほどかかる。会議の一覧や発言の取得を待たせない
-    { priority: "lowest" },
-  );
+    enqueueOptions: { priority: "lowest" },
+  });
   return meetings.map(({ id }) => id);
 };
 

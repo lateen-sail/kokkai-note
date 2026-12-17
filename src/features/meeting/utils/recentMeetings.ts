@@ -1,4 +1,4 @@
-import { fetchMeetingList, type KokkaiQuery } from "@/lib/kokkaiClient";
+import type { KokkaiClient, KokkaiQuery } from "@/lib/kokkaiClient";
 import type { EnqueueOptions } from "@/lib/requestQueue";
 import type { MeetingSummary } from "@/types/kokkai";
 
@@ -6,6 +6,14 @@ import type { MeetingSummary } from "@/types/kokkai";
 export const RECENT_DAYS = 60;
 // 会議一覧 API で1回に取れる上限
 const PAGE_SIZE = 100;
+
+type FetchRecentMeetingPagesOptions = {
+  // 画面とビルドのスクリプトで、取得の部品を分ける
+  fetchMeetingList: KokkaiClient["fetchMeetingList"];
+  today: Date;
+  condition?: Omit<KokkaiQuery, "from" | "maximumRecords" | "startRecord">;
+  enqueueOptions?: EnqueueOptions;
+};
 
 // 期間の開始日を、その場所の日付の YYYY-MM-DD で返す
 const recentFrom = (today: Date): string => {
@@ -19,13 +27,15 @@ const recentFrom = (today: Date): string => {
 };
 
 // 直近の期間に開かれた会議のうち、条件に合うものを、続きまですべて取る
-export const fetchRecentMeetingPages = async (
-  condition: Omit<KokkaiQuery, "from" | "maximumRecords" | "startRecord">,
-  enqueueOptions: EnqueueOptions,
-): Promise<MeetingSummary[]> => {
+export const fetchRecentMeetingPages = async ({
+  fetchMeetingList,
+  today,
+  condition = {},
+  enqueueOptions,
+}: FetchRecentMeetingPagesOptions): Promise<MeetingSummary[]> => {
   const query = {
     ...condition,
-    from: recentFrom(new Date()),
+    from: recentFrom(today),
     maximumRecords: PAGE_SIZE,
   };
   // 取得の間に会議が増えると、位置がずれて同じ会議が続きに入るため、ID ごとに1つにする
