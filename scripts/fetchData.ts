@@ -59,11 +59,14 @@ const fetchFixture = async (
 };
 
 // 本物の API に送るのは、本番のビルドだけにする
+const isProduction = ({ VERCEL_ENV }: BuildEnv): boolean =>
+  VERCEL_ENV === "production";
+
 const createClient = ({
   env,
   fetch: fetchUrl = fetch,
 }: Pick<BuildDailyDataOptions, "env" | "fetch">): KokkaiClient => {
-  if (env.VERCEL_ENV !== "production") {
+  if (!isProduction(env)) {
     return createKokkaiClient({
       baseUrl: FIXTURE_BASE_URL,
       queue: createRequestQueue({ intervalMs: 0 }),
@@ -181,7 +184,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     outDir: OUT_DIR,
     today: new Date(),
   });
+  // 本番で見本のデータを配っていないか、ビルドのログで見分ける
+  const source = isProduction(process.env) ? "国会会議録API" : "見本のデータ";
   console.log(
-    `毎日のデータを作りました（テーマ ${THEMES.length} 件、会議 ${meetings.meetings.length} 件）`,
+    `${source}から毎日のデータを作りました（テーマ ${THEMES.length} 件、会議 ${meetings.meetings.length} 件）`,
   );
 }
