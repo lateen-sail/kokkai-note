@@ -65,7 +65,8 @@ export function Collapsible({ lines, trailing, children }: CollapsibleProps) {
           {children}
           {trailing === undefined ? null : (
             <>
-              {WORD_JOINER}
+              {/* 本文をコピーしたときに、見えない文字が混ざらないようにする */}
+              <span className="select-none">{WORD_JOINER}</span>
               {/* 隠すと本文の高さが変わり、折りたたみの判定が揺れるため、場所は残す */}
               <span
                 aria-hidden={isCollapsed}
