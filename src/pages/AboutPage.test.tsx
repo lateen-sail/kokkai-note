@@ -66,3 +66,27 @@ it("[12002] 送信の間隔のために保存する時刻を、プライバシ�
     within(policy).getByText(/次に送れる時刻も保存します/),
   ).toBeInTheDocument();
 });
+
+it("[12205][12206] データの作り方と更新の時刻を表示する", async () => {
+  renderWithProviders(<AboutPage />);
+
+  expect(await findSection("データの出典")).toHaveTextContent(
+    "発言数とテーマの分類は、検索結果をもとに国会ノートが作成しています。",
+  );
+  expect(await findSection("データの更新")).toHaveTextContent(
+    "ホーム、最近の会議、テーマごとの新しい発言は、1日1回、朝に更新します。",
+  );
+});
+
+it("[12207] 外部に送る情報と、公開日を表示する", async () => {
+  renderWithProviders(<AboutPage />);
+
+  const policy = await findSection("プライバシーポリシー");
+  expect(policy).toHaveTextContent(
+    "国立国会図書館：キーワードの検索、絞り込み、続きの表示、会議の表示のため、お使いのブラウザから検索の条件を送ります。IPアドレスやブラウザの情報も伝わります。",
+  );
+  expect(policy).toHaveTextContent(
+    "Vercel（このアプリの配信に使っているサービス）：IPアドレス、ブラウザの情報、開いたページのURLが、アクセスの記録として自動で残ります。検索結果のURLには、検索した言葉が入ります。IPアドレスは、海外からのアクセスと大量のアクセスを断るためにも使います。",
+  );
+  expect(policy).toHaveTextContent("最終更新日：2026年12月17日");
+});
