@@ -1,7 +1,7 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { focusManager, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   CACHE_POLICY,
@@ -38,11 +38,14 @@ const renderWithSavedData = ({
 };
 
 describe("[1401] 種類ごとの期限", () => {
-  it("[1401] CACHE_POLICY は、会議を30日、ほかを1日にし、毎日のデータだけを保存しない", () => {
+  it("[1401] CACHE_POLICY は、会議を30日、検索結果を1日、毎日のデータを1時間にし、毎日のデータだけを保存しない", () => {
     expect(CACHE_POLICY).toEqual({
       meeting: { staleTimeMs: 30 * DAY_MS, meta: { shouldPersist: true } },
       speechSearch: { staleTimeMs: DAY_MS, meta: { shouldPersist: true } },
-      dailyData: { staleTimeMs: DAY_MS, meta: { shouldPersist: false } },
+      dailyData: {
+        staleTimeMs: 60 * 60 * 1000,
+        meta: { shouldPersist: false },
+      },
     });
   });
 
@@ -74,4 +77,45 @@ describe("[1401] 種類ごとの期限", () => {
       expect(queryFn).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+describe("[11906] 開いたままのタブに戻ったとき", () => {
+  afterEach(() => {
+    focusManager.setFocused(undefined);
+  });
+
+  // 開いたまま期限が切れ、別のタブから戻った状態にする
+  const openAndReturn = async (kind: QueryKind) => {
+    const queryClient = createQueryClient();
+    const queryFn = vi.fn(() => Promise.resolve("データ"));
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => useKokkaiApi({ kind, queryKey: ["tab"], queryFn }),
+      { wrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.data).toBe("データ");
+    });
+    act(() => {
+      queryClient.setQueryData(["tab"], "前の日のデータ", {
+        updatedAt: Date.now() - CACHE_POLICY[kind].staleTimeMs - MARGIN_MS,
+      });
+    });
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    return result.current.data;
+  };
+
+  it("[11906] 毎日のデータは、期限が切れていれば読み直す", async () => {
+    expect(await openAndReturn("dailyData")).toBe("データ");
+  });
+
+  it("[11906] 国会会議録APIから取得した結果は、取り直さない", async () => {
+    expect(await openAndReturn("speechSearch")).toBe("前の日のデータ");
+  });
 });

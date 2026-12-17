@@ -52,8 +52,6 @@ const toPageOptions = (params: SearchQuery, filter: SearchFilter) => {
   const filterQuery = toFilterQuery(filter, new Date());
   const query = { ...toQuery(params), ...filterQuery };
   const dailyTheme = toDailyTheme(params, filterQuery);
-  const { staleTimeMs, meta } =
-    CACHE_POLICY[dailyTheme === undefined ? "speechSearch" : "dailyData"];
   return {
     // 同じ語のキーワード検索とは取得元が違うため、queryKey を分ける
     queryKey:
@@ -68,8 +66,10 @@ const toPageOptions = (params: SearchQuery, filter: SearchFilter) => {
         ? fetchSpeeches(query)
         : fetchThemeSpeeches(dailyTheme);
     },
-    staleTime: staleTimeMs,
-    meta,
+    // 取り直すと続きも API に送り直すため、毎日のデータでも期限は検索結果と同じにする
+    staleTime: CACHE_POLICY.speechSearch.staleTimeMs,
+    meta: CACHE_POLICY[dailyTheme === undefined ? "speechSearch" : "dailyData"]
+      .meta,
   };
 };
 
