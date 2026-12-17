@@ -41,9 +41,9 @@ const LINK_CLASS =
 const FILLED_CLASS =
   "aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground";
 
-type MenuLinkProps = { item: MenuItem; className: string };
+type MenuLinkProps = { item: MenuItem; className?: string };
 
-function MenuLink({ item, className }: MenuLinkProps) {
+function MenuLink({ item, className = "" }: MenuLinkProps) {
   const Icon = item.icon;
   return (
     <Link
@@ -85,7 +85,9 @@ export function SidebarContent() {
           ))}
         </CollapsibleContent>
       </Collapsible>
-      <MenuLink item={ABOUT_ITEM} className="mt-auto" />
+      <nav aria-label="アプリの情報" className="mt-auto">
+        <MenuLink item={ABOUT_ITEM} />
+      </nav>
     </div>
   );
 }

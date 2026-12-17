@@ -56,6 +56,9 @@ describe("Sidebar", () => {
     const links = within(sidebar).getAllByRole("link");
     const about = links.at(-1);
     expect(about).toHaveAccessibleName("このアプリについて");
+    expect(
+      within(sidebar).getByRole("navigation", { name: "アプリの情報" }),
+    ).toContainElement(about ?? null);
     expect(about).toHaveAttribute("aria-current", "page");
     expect(about).toHaveClass("aria-[current=page]:font-bold");
     expect(about).not.toHaveClass("aria-[current=page]:bg-primary");
