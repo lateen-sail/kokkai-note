@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./support/test";
 
 test("[2101] テーマの検索結果を開くと、テーマの語を含む発言がカードで並ぶ", async ({
@@ -15,7 +17,7 @@ test("[2101] テーマの検索結果を開くと、テーマの語を含む発�
   await expect(list.locator("mark").first()).toHaveText("物価");
 });
 
-test("[2102] 画面の上部に、テーマ名、件数、テーマのタグが並ぶ", async ({
+test("[2102][11706] 画面の上部に、テーマ名と件数だけが並ぶ", async ({
   page,
 }) => {
   await page.goto("./search?theme=prices");
@@ -25,7 +27,7 @@ test("[2102] 画面の上部に、テーマ名、件数、テーマのタグが�
     main.getByRole("heading", { level: 1, name: "物価・賃金" }),
   ).toBeVisible();
   await expect(main.getByText("144,750 件の発言")).toBeVisible();
-  await expect(main.getByRole("link", { name: "物価・賃金" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "物価・賃金" })).toHaveCount(0);
 });
 
 test("[2101] 0件のときは、条件に合う発言がないことを表示する", async ({
@@ -154,7 +156,6 @@ test("[2502] 絞り込みの条件が URL に入り、再読み込みしても�
   });
   await page.goto("./search?theme=prices");
 
-  await page.getByText("絞り込み（期間、院、会議名）").click();
   await page.getByRole("combobox", { name: "期間" }).selectOption("1year");
   await page.getByRole("combobox", { name: "院" }).selectOption("衆議院");
   const meeting = page.getByRole("searchbox", { name: "会議名" });
@@ -191,4 +192,124 @@ test("[2502] 絞り込みの条件が URL に入り、再読み込みしても�
     expect(request.searchParams.get("nameOfMeeting")).toBe("総務委員会");
     expect(request.searchParams.has("from")).toBe(true);
   }
+});
+
+test("[11707][11708] 絞り込みの欄を開く操作なしで表示し、矢印を右端から 8px 空ける", async ({
+  page,
+}) => {
+  await page.goto("./search?theme=prices");
+
+  await expect(page.getByRole("searchbox", { name: "会議名" })).toBeVisible();
+  for (const name of ["期間", "院"]) {
+    const select = page.getByRole("combobox", { name });
+    await expect(select).toHaveCSS("appearance", "none");
+    const selectBox = await select.boundingBox();
+    const iconBox = await select
+      .locator("xpath=../*[name()='svg']")
+      .boundingBox();
+    if (!selectBox || !iconBox) throw new Error("絞り込みが表示されていない");
+    expect(
+      selectBox.x + selectBox.width - (iconBox.x + iconBox.width),
+    ).toBeCloseTo(8, 0);
+  }
+});
+
+test("[11705] 発言カードのどこを押しても会議の画面へ移り、キーボードではフォーカスの枠が見える", async ({
+  page,
+}) => {
+  await page.goto("./search?theme=prices");
+  const card = page.getByRole("article").first();
+  const link = card.getByRole("link", { name: /の会議を開く$/ });
+
+  await link.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  await expect(link).not.toHaveCSS("box-shadow", "none");
+
+  // 文字の上にはカード全体のリンクが重なるため、重なりを確かめずに、その位置を押す
+  await card.getByText("藤井比早之", { exact: true }).click({ force: true });
+  await expect(page).toHaveURL(/\/meetings\/[^/]+\?theme=prices$/);
+});
+
+// 見本の1件目の本文を差し替えて、検索結果を開く
+const openWithSpeech = async (page: Page, speech: string) => {
+  const fixture = JSON.parse(
+    await readFile(path.resolve("fixtures/kokkai/speech/success.json"), "utf8"),
+  ) as { speechRecord: Record<string, unknown>[] };
+  await page.route("https://kokkai.ndl.go.jp/api/speech?*", (route) =>
+    route.fulfill({
+      headers: { "Access-Control-Allow-Origin": "*" },
+      json: {
+        ...fixture,
+        speechRecord: [{ ...fixture.speechRecord[0], speech }],
+      },
+    }),
+  );
+  await page.goto("./search?q=物価");
+  return page.getByRole("article");
+};
+
+// 文末がどの位置に来ても離れないよう、1文字ずつ長さを変え、文末の文字と「原文」の行が違う長さを集める。
+// e2e の型の設定に DOM がないため、式を文字列で渡す
+const FIND_SEPARATED = `(() => {
+  const p = document.querySelector("article p");
+  const text = document.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode();
+  const link = p.querySelector("a");
+  const separated = [];
+  for (let length = 1; length <= 60; length += 1) {
+    text.data = "あ".repeat(length) + "す。";
+    const range = document.createRange();
+    range.setStart(text, text.data.length - 1);
+    range.setEnd(text, text.data.length);
+    const end = range.getBoundingClientRect();
+    const start = link.getClientRects()[0];
+    const middle = (start.top + start.bottom) / 2;
+    if (middle < end.top || middle > end.bottom || start.left < end.left) separated.push(length);
+  }
+  return separated;
+})()`;
+
+test("[11703] 「原文」を本文の文末に続け、折り返しても文末の文字から離さない", async ({
+  page,
+}) => {
+  const card = await openWithSpeech(page, "短い発言です。");
+  await expect(card.getByRole("link", { name: /^原文/ })).toBeVisible();
+  // 「原文」の押せる領域が、折りたたみの判定に響かない
+  await expect(card.getByRole("button", { name: "続きを読む" })).toHaveCount(0);
+
+  expect(await page.evaluate<number[]>(FIND_SEPARATED)).toEqual([]);
+});
+
+test("[11704] 5行を超える発言では「続きを読む」の横に「原文」を出し、開くと文末に移す", async ({
+  page,
+}) => {
+  const card = await openWithSpeech(page, "長い発言です。".repeat(60));
+  const more = card.getByRole("button", { name: "続きを読む" });
+  const source = card.getByRole("link", { name: /^原文/ });
+  await expect(source).toHaveCount(1);
+  const moreBox = await more.boundingBox();
+  const sourceBox = await source.boundingBox();
+  if (!moreBox || !sourceBox) throw new Error("発言が表示されていない");
+  expect(sourceBox.x).toBeGreaterThan(moreBox.x + moreBox.width);
+  expect(sourceBox.y).toBeGreaterThanOrEqual(moreBox.y);
+  expect(sourceBox.y).toBeLessThan(moreBox.y + moreBox.height);
+
+  await more.click();
+
+  await expect(more).toBeHidden();
+  await expect(source).toHaveCount(1);
+  await expect(card.locator("p").first()).toContainText(
+    /長い発言です。\u2060原文/,
+  );
+});
+
+test("[11707] 幅360でも、絞り込みの欄が横にはみ出さない", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("./search?theme=prices");
+  await expect(page.getByRole("article").first()).toBeVisible();
+
+  expect(
+    await page.evaluate<number>("document.documentElement.scrollWidth"),
+  ).toBe(360);
 });
