@@ -16,7 +16,7 @@ export const KOKKAI_ENDPOINTS = {
   meeting: `${KOKKAI_API_BASE}/meeting`,
 } as const;
 
-// ビルドのときに作る毎日のデータ。base が環境で違うため、前の部分を問わない
+// ビルドのときに作る毎日のデータ。配信元が環境で違うため、オリジンを問わない
 export const DAILY_ENDPOINTS = {
   themeCounts: "*/data/theme-counts.json",
   speeches: "*/data/speeches/:file",

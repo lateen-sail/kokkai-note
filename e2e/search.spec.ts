@@ -56,7 +56,7 @@ test("[2201] サイドバーの検索欄で検索すると、検索語を含む�
   await searchbox.press("Enter");
 
   await expect(page).toHaveURL(
-    new RegExp(`/kokkai-note/search\\?q=${encodeURIComponent("地方創生")}$`),
+    new RegExp(`/search\\?q=${encodeURIComponent("地方創生")}$`),
   );
   const list = page.getByRole("list", { name: "地方創生の発言" });
   await expect(list.getByRole("article")).toHaveCount(3);

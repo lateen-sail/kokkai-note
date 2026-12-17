@@ -18,7 +18,7 @@ for (const { path, heading } of PAGES) {
     await page.goto(path);
     const h1 = page.getByRole("heading", { level: 1, name: heading });
     await expect(h1).toBeVisible();
-    await expect(page).toHaveURL(/\/kokkai-note\//);
+    await expect(page).toHaveURL(path);
 
     await page.reload();
     await expect(h1).toBeVisible();
@@ -35,7 +35,7 @@ test("[1503] 知らないURLでは、見つからない画面からホームに�
 
   await page.getByRole("link", { name: "ホームに戻る" }).click();
 
-  await expect(page).toHaveURL(/\/kokkai-note\/$/);
+  await expect(page).toHaveURL("./");
   await expect(
     page.getByRole("heading", { level: 1, name: "どのテーマから読む？" }),
   ).toBeVisible();

@@ -43,13 +43,13 @@ test.describe("デスクトップ", () => {
 
     await sidebar.getByRole("searchbox").fill("物価");
     await sidebar.getByRole("searchbox").press("Enter");
-    await expect(page).toHaveURL(/\/kokkai-note\/search\?q=/);
+    await expect(page).toHaveURL(/\/search\?q=/);
     await expect(
       page.getByRole("heading", { level: 1, name: "物価" }),
     ).toBeVisible();
 
     await sidebar.getByRole("link", { name: "防災" }).click();
-    await expect(page).toHaveURL(/\/kokkai-note\/search\?theme=disaster$/);
+    await expect(page).toHaveURL("./search?theme=disaster");
   });
 
   test("[11701] 「このアプリについて」を一番下に置き、開いているときは面の色を変えずに太字にする", async ({
@@ -132,7 +132,7 @@ test.describe("モバイル", () => {
       .getByRole("link", { name: "最近の会議" })
       .click();
 
-    await expect(page).toHaveURL(/\/kokkai-note\/meetings$/);
+    await expect(page).toHaveURL("./meetings");
     await expect(page.getByRole("dialog")).toBeHidden();
   });
 });

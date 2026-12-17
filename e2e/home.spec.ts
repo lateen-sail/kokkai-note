@@ -66,7 +66,7 @@ test("[3201] テーマの付箋を選ぶと、そのテーマの検索結果へ�
 
   await tiles.getByRole("link", { name: /^子育て/ }).click();
 
-  await expect(page).toHaveURL(/\/kokkai-note\/search\?theme=parenting$/);
+  await expect(page).toHaveURL("./search?theme=parenting");
 });
 
 test("[3202] 発言数は、読めるまでスケルトンを表示する", async ({ page }) => {

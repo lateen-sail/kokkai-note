@@ -9,8 +9,6 @@ export function createAppRouter({ history }: AppRouterOptions = {}) {
   return createRouter({
     routeTree,
     history,
-    // /kokkai-note の下で配信する（NFR-006）
-    basepath: import.meta.env.BASE_URL,
   });
 }
 
