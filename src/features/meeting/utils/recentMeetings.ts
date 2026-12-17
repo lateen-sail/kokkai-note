@@ -1,3 +1,4 @@
+import { daysBefore } from "@/lib/japanDate";
 import type { KokkaiClient, KokkaiQuery } from "@/lib/kokkaiClient";
 import type { EnqueueOptions } from "@/lib/requestQueue";
 import type { MeetingSummary } from "@/types/kokkai";
@@ -15,17 +16,6 @@ type FetchRecentMeetingPagesOptions = {
   enqueueOptions?: EnqueueOptions;
 };
 
-// 期間の開始日を、その場所の日付の YYYY-MM-DD で返す
-const recentFrom = (today: Date): string => {
-  const from = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate() - RECENT_DAYS,
-  );
-  // スウェーデン語の日付の書き方は YYYY-MM-DD
-  return from.toLocaleDateString("sv-SE");
-};
-
 // 直近の期間に開かれた会議のうち、条件に合うものを、続きまですべて取る
 export const fetchRecentMeetingPages = async ({
   fetchMeetingList,
@@ -35,7 +25,7 @@ export const fetchRecentMeetingPages = async ({
 }: FetchRecentMeetingPagesOptions): Promise<MeetingSummary[]> => {
   const query = {
     ...condition,
-    from: recentFrom(today),
+    from: daysBefore(today, RECENT_DAYS),
     maximumRecords: PAGE_SIZE,
   };
   // 取得の間に会議が増えると、位置がずれて同じ会議が続きに入るため、ID ごとに1つにする
