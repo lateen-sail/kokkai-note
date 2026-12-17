@@ -22,7 +22,7 @@ test("[2601] モバイルの幅でも、会議の一覧が横にはみ出さな�
   await page.setViewportSize({ width: VIEWPORT_WIDTH, height: 640 });
   await page.goto("./meetings");
   await expect(
-    page.getByRole("heading", { level: 2, name: "11/06 金曜日" }),
+    page.getByRole("heading", { level: 2, name: "11/06（金）" }),
   ).toBeVisible();
 
   for (const link of await page
@@ -61,7 +61,7 @@ test("[2701] 絞り込みの条件は、再読み込みしても保つ", async (
     "true",
   );
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
-    "10/28 水曜日",
+    "10/28（水）",
   ]);
 });
 
