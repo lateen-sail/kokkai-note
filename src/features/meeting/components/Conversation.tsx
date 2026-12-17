@@ -4,7 +4,7 @@ import { Highlight } from "@/components/my/display/Highlight";
 import { SourceLink } from "@/components/my/display/SourceLink";
 import { StickyNote } from "@/components/my/display/StickyNote";
 import { getSpeakerRole, type SpeakerRole } from "@/lib/speakerRole";
-import type { Theme } from "@/lib/themes";
+import type { Theme, ThemeId } from "@/lib/themes";
 import type { Speech } from "@/types/kokkai";
 
 type ConversationProps = {
@@ -51,16 +51,21 @@ function SpeakerName({ speech, affiliationClass = "" }: SpeakerNameProps) {
   );
 }
 
+type SpeechTextProps = SpeechProps & {
+  // 本文を置く面と同じ色のテーマ。面と同じ色のマーカーは見えないため、蛍光ペンの色で引く
+  surface?: ThemeId;
+};
+
 type SpeechProps = { speech: Speech; theme?: Theme };
 
 // 本文は原文のまま、改行も残して全文を出す（FR-005）
-function SpeechText({ speech, theme }: SpeechProps) {
+function SpeechText({ speech, theme, surface }: SpeechTextProps) {
   return (
     <p className="wrap-break-word whitespace-pre-line">
       <Highlight
         text={speech.text}
         words={theme?.words ?? NO_WORDS}
-        theme={theme}
+        theme={theme?.id === surface ? undefined : theme}
       />
     </p>
   );
@@ -75,7 +80,7 @@ function ChairSpeech({ speech, theme }: SpeechProps) {
         </p>
         {/* 小さい文字の行が長くなりすぎないよう、幅を抑える */}
         <div className="max-w-[34rem]">
-          <SpeechText speech={speech} theme={theme} />
+          <SpeechText speech={speech} theme={theme} surface="pension" />
         </div>
         <p className="text-right">
           <SourceLink href={speech.url} target="speech" />
@@ -111,7 +116,11 @@ function Bubble({
       <div
         className={`rounded-lg border px-5 pt-5 pb-2 text-body-lg shadow-sm ${isAnswer ? "border-transparent bg-secondary" : "border-border bg-background"}`}
       >
-        <SpeechText speech={speech} theme={theme} />
+        <SpeechText
+          speech={speech}
+          theme={theme}
+          surface={isAnswer ? "diplomacy" : undefined}
+        />
         <p className="text-right text-muted-foreground">
           <SourceLink href={speech.url} target="speech" />
         </p>

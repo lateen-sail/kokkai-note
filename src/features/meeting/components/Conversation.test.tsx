@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { Conversation } from "@/features/meeting/components/Conversation";
+import { THEMES } from "@/lib/themes";
 import { renderWithProviders } from "@/test/render";
 import type { Speech } from "@/types/kokkai";
 
@@ -92,6 +93,28 @@ it("[11711] 長い発言も折りたたまず、全文を出す", async () => {
   }
   expect(screen.queryByRole("button", { name: "続きを読む" })).toBeNull();
 });
+
+it.each([
+  { surface: "付箋", speech: CHAIR, id: "pension" },
+  { surface: "答弁", speech: ANSWER, id: "diplomacy" },
+])(
+  "[11712] $surface の面と同じ色のテーマは、見えるよう蛍光ペンの色でマーカーを引く",
+  async ({ speech, id }) => {
+    const theme = THEMES.find((item) => item.id === id);
+    const [word] = theme?.words ?? [];
+    if (theme === undefined || word === undefined)
+      throw new Error("テーマの定義がない");
+    renderWithProviders(
+      <Conversation
+        speeches={[{ ...speech, text: `${speech.text}${word}` }]}
+        theme={theme}
+      />,
+    );
+
+    const mark = (await screen.findByText(word)).getAttribute("style");
+    expect(mark).toContain("--highlight)");
+  },
+);
 
 it("[3005] 各発言の原文を、新しいタブで開く", async () => {
   renderWithProviders(<Conversation speeches={[CHAIR, QUESTION, ANSWER]} />);

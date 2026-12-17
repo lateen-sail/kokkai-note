@@ -55,8 +55,7 @@ function MeetingContent({
           表示できる発言はありません
         </p>
       ) : (
-        // 長い付箋は傾きで左右に広がるため、画面の余白まで見せ、その外は切る
-        <div className="-mx-4 mt-8 overflow-x-clip px-4">
+        <div className="mt-8">
           {/* 絞り込みを変えたときに、表示した件数を持ち越さない */}
           <Conversation
             key={theme?.id ?? "all"}

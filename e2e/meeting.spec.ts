@@ -59,11 +59,11 @@ test("[11711] すべての発言を全文で表示し、「続きを読む」を
   );
 });
 
-for (const { reducedMotion, rotate } of [
-  { reducedMotion: "no-preference", rotate: "-1deg" },
-  { reducedMotion: "reduce", rotate: "0deg" },
+for (const { reducedMotion, isTilted } of [
+  { reducedMotion: "no-preference", isTilted: true },
+  { reducedMotion: "reduce", isTilted: false },
 ] as const) {
-  test(`[11712] 動きの設定が ${reducedMotion} のとき、議事進行の付箋の傾きは ${rotate}`, async ({
+  test(`[11712] 動きの設定が ${reducedMotion} のとき、議事進行の付箋を傾け${isTilted ? "る" : "ない"}`, async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion });
@@ -71,8 +71,9 @@ for (const { reducedMotion, rotate } of [
 
     const chair = page.locator('[data-role="chair"]').first();
     await expect(chair.locator('[data-slot="sticky-note"]')).toHaveCSS(
-      "rotate",
-      rotate,
+      "transform",
+      // skewY(-1deg)
+      isTilted ? /^matrix\(1, -0\.0174/ : "none",
     );
   });
 }
@@ -122,6 +123,14 @@ test("[11712] 幅360で議事進行が長くても、傾いた付箋が画面か
     .first()
     .boundingBox();
   expect(chairBox?.height ?? 0).toBeGreaterThan(2000);
+  // 長くても左右にずれず、文字が切れない
+  expect(chairBox?.x).toBeCloseTo(16, 0);
+  const note = await page
+    .locator('[data-slot="sticky-note"]')
+    .first()
+    .boundingBox();
+  expect(note?.x).toBeCloseTo(16, 0);
+  expect(note?.width).toBeCloseTo(328, 0);
 
   expect(
     await page.evaluate<number>("document.documentElement.scrollWidth"),
