@@ -7,7 +7,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { Attribution } from "@/components/my/display/Attribution";
 import { Logo } from "@/components/my/display/Logo";
 import { ThemeTag } from "@/components/my/display/ThemeTag";
 import { SearchForm } from "@/components/my/input/SearchForm";
@@ -28,28 +27,48 @@ type MenuItem = {
 const MENU_ITEMS: MenuItem[] = [
   { to: "/", label: "ホーム", icon: House, exact: true },
   { to: "/meetings", label: "最近の会議", icon: Calendar },
-  { to: "/about", label: "このアプリについて", icon: Info },
 ];
 
-// サイドバーとモバイルのパネルで共通の中身。出典は下部に寄せる
+const ABOUT_ITEM: MenuItem = {
+  to: "/about",
+  label: "このアプリについて",
+  icon: Info,
+};
+
+const LINK_CLASS =
+  "group flex items-center gap-3 rounded-full px-3 py-2 text-body-sm text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:font-bold";
+
+const FILLED_CLASS =
+  "aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground";
+
+type MenuLinkProps = { item: MenuItem; className: string };
+
+function MenuLink({ item, className }: MenuLinkProps) {
+  const Icon = item.icon;
+  return (
+    <Link
+      to={item.to}
+      activeOptions={{ exact: item.exact, includeSearch: false }}
+      className={`${LINK_CLASS} ${className}`}
+    >
+      <Icon
+        className="size-4 shrink-0 transition-transform duration-200 motion-safe:group-hover:scale-110 motion-safe:group-hover:-rotate-6"
+        aria-hidden="true"
+      />
+      {item.label}
+    </Link>
+  );
+}
+
+// サイドバーとモバイルのパネルで共通の中身。
+// 「このアプリについて」は補足のため一番下に寄せ、選択中も面を付けずに太字だけで示す
 export function SidebarContent() {
   return (
     <div className="flex flex-1 flex-col gap-6">
       <SearchForm />
       <nav aria-label="メニュー" className="grid gap-1">
-        {MENU_ITEMS.map(({ to, label, icon: Icon, exact }) => (
-          <Link
-            key={label}
-            to={to}
-            activeOptions={{ exact, includeSearch: false }}
-            className="group flex items-center gap-3 rounded-full px-3 py-2 text-body-sm text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:bg-primary aria-[current=page]:font-bold aria-[current=page]:text-primary-foreground"
-          >
-            <Icon
-              className="size-4 shrink-0 transition-transform duration-200 motion-safe:group-hover:scale-110 motion-safe:group-hover:-rotate-6"
-              aria-hidden="true"
-            />
-            {label}
-          </Link>
+        {MENU_ITEMS.map((item) => (
+          <MenuLink key={item.label} item={item} className={FILLED_CLASS} />
         ))}
       </nav>
       <Collapsible defaultOpen className="border-t border-border pt-4">
@@ -66,9 +85,7 @@ export function SidebarContent() {
           ))}
         </CollapsibleContent>
       </Collapsible>
-      <div className="mt-auto border-t border-border pt-4">
-        <Attribution />
-      </div>
+      <MenuLink item={ABOUT_ITEM} className="mt-auto" />
     </div>
   );
 }

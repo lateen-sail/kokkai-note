@@ -52,6 +52,30 @@ test.describe("デスクトップ", () => {
     await expect(page).toHaveURL(/\/kokkai-note\/search\?theme=disaster$/);
   });
 
+  test("[11701] 「このアプリについて」を一番下に置き、開いているときは面の色を変えずに太字にする", async ({
+    page,
+  }) => {
+    await page.goto("./about");
+    const sidebar = page.getByRole("complementary");
+    const about = sidebar.getByRole("link", { name: "このアプリについて" });
+
+    await expect(about).toHaveAttribute("aria-current", "page");
+    await expect(about).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(about).toHaveCSS("font-weight", "700");
+    const aboutBox = await about.boundingBox();
+    const tagBox = await sidebar
+      .getByRole("link", { name: "外交・安全保障" })
+      .boundingBox();
+    const sidebarBox = await sidebar.boundingBox();
+    if (!aboutBox || !tagBox || !sidebarBox)
+      throw new Error("サイドバーが表示されていない");
+    expect(aboutBox.y).toBeGreaterThan(tagBox.y + tagBox.height);
+    // サイドバーの下の余白（24px）と枠線（1px）だけを空ける
+    expect(
+      sidebarBox.y + sidebarBox.height - (aboutBox.y + aboutBox.height),
+    ).toBeCloseTo(25, 0);
+  });
+
   test("[8402] テーマのタグにホバーすると、大きさと位置を変えずに差し色の縁が付く", async ({
     page,
     isMobile,
