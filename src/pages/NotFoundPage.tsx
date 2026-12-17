@@ -3,6 +3,9 @@ import { Link } from "@tanstack/react-router";
 export function NotFoundPage() {
   return (
     <>
+      {/* 当たるルートがなく head を使えないため、ここで題と noindex を付ける（NFR-021） */}
+      <title>ページが見つかりません - 国会ノート</title>
+      <meta name="robots" content="noindex" />
       <h1>ページが見つかりません</h1>
       <p>URL を確かめるか、ホームから探してください</p>
       <Link

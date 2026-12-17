@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod/mini";
 
+import { pageHead } from "@/lib/pageHead";
 import { FILTER_HOUSES, PERIODS } from "@/lib/searchParams";
 import { THEME_IDS } from "@/lib/themes";
 import { SearchPage } from "@/pages/SearchPage";
@@ -16,5 +17,6 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/search")({
   validateSearch: searchSchema,
+  head: () => pageHead({ title: "検索結果", isIndexed: false }),
   component: SearchPage,
 });
