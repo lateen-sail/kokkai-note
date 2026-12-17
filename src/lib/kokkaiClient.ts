@@ -85,7 +85,7 @@ export const REQUEST_INTERVAL_MS = 3000;
 // 混雑や遮断の応答のあと、送らない時間（NFR-019）
 export const REQUEST_BLOCK_MS = 60_000;
 // 応答がないまま順番を持ち続けて、ほかのタブの送信まで止めないための上限
-const REQUEST_TIMEOUT_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 
 type QueryParams = Record<string, string | number | undefined>;
 
@@ -122,6 +122,13 @@ const toHttpError = async (response: Response): Promise<Error> => {
   });
 };
 
+const toNetworkError = (cause: unknown): KokkaiApiError =>
+  new KokkaiApiError({
+    kind: "network",
+    message: "国会会議録APIに接続できませんでした",
+    cause,
+  });
+
 const send = async <T>(
   { endpoint, params, schema }: RequestOptions<T>,
   baseUrl: string,
@@ -131,15 +138,13 @@ const send = async <T>(
   const response = await fetchUrl(url, {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   }).catch((cause: unknown) => {
-    throw new KokkaiApiError({
-      kind: "network",
-      message: "国会会議録APIに接続できませんでした",
-      cause,
-    });
+    throw toNetworkError(cause);
   });
   if (!response.ok) throw await toHttpError(response);
 
   const body: unknown = await response.json().catch((cause: unknown) => {
+    // 本文の途中で切れたか、時間切れのとき
+    if (!(cause instanceof SyntaxError)) throw toNetworkError(cause);
     throw new KokkaiApiError({
       kind: "response",
       message: "国会会議録APIの応答が JSON ではありません",

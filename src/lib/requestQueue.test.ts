@@ -184,7 +184,11 @@ describe("タブをまたぐ間隔", () => {
     let last: Promise<unknown> = Promise.resolve();
     vi.stubGlobal("navigator", {
       locks: {
-        request: (_name: string, task: () => Promise<unknown>) => {
+        request: (
+          _name: string,
+          _options: LockOptions,
+          task: () => Promise<unknown>,
+        ) => {
           const result = last.then(task);
           last = result.catch(() => undefined);
           return result;
@@ -239,6 +243,72 @@ describe("タブをまたぐ間隔", () => {
       createQueue(createBrowserGateStore()).enqueue(task),
     ).rejects.toBeInstanceOf(BusyError);
     expect(task).not.toHaveBeenCalled();
+  });
+
+  it("[12003] 待つ間と応答の間に、ほかのタブが止めたら、その停止に従い、消さない", async () => {
+    // Web Locks がないと、2つのタブの送信が重なることがある
+    const busy = () =>
+      createQueue(createBrowserGateStore()).enqueue(() =>
+        respondAfter(RESPONSE_MS)().then(() => {
+          throw new BusyError("混雑");
+        }),
+      );
+    const tabA = busy().catch((error: unknown) => error);
+    const waitingTask = vi.fn(() => Promise.resolve("B"));
+    const tabB = createQueue(createBrowserGateStore())
+      .enqueue(waitingTask)
+      .catch((error: unknown) => error);
+
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+    expect(await tabA).toBeInstanceOf(BusyError);
+    expect(await tabB).toBeInstanceOf(BusyError);
+    expect(waitingTask).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(BLOCK_MS);
+    const slow = createQueue(createBrowserGateStore()).enqueue(
+      respondAfter(INTERVAL_MS * 2),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const other = busy().catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS * 2);
+    await Promise.all([slow, other]);
+
+    await expect(
+      createQueue(createBrowserGateStore()).enqueue(waitingTask),
+    ).rejects.toBeInstanceOf(BusyError);
+  });
+
+  it("[12001] 端末の時計が少し戻っても、3秒空けて送る", async () => {
+    const queue = createQueue();
+    await queue.enqueue(() => Promise.resolve("A"));
+    vi.setSystemTime(Date.now() - 50);
+    const task = vi.fn(() => Promise.resolve("B"));
+
+    void queue.enqueue(task);
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS - 1);
+    expect(task).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(task).toHaveBeenCalledTimes(1);
+  });
+
+  it("[12005] ほかのタブがロックを持ったまま止まっていても、待ち続けずに送る", async () => {
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: (_name: string, { signal }: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener("abort", () => {
+              reject(new DOMException("", "AbortError"));
+            });
+          }),
+      },
+    });
+    const task = vi.fn(() => Promise.resolve("A"));
+
+    void createQueue(createBrowserGateStore()).enqueue(task);
+    await vi.advanceTimersByTimeAsync(39_999);
+    expect(task).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(task).toHaveBeenCalledTimes(1);
   });
 
   it.each([

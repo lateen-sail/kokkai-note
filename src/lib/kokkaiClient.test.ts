@@ -2,6 +2,7 @@ import { http, HttpResponse, type JsonBodyType } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  createKokkaiClient,
   fetchMeeting,
   fetchMeetingList,
   fetchSpeeches,
@@ -324,6 +325,24 @@ describe("KokkaiApiError", () => {
 
     expect(error).toBeInstanceOf(KokkaiApiError);
     expect(error).toMatchObject({ kind: "network" });
+  });
+
+  it("[12001] 本文の途中で切れたとき、kind が network になる", async () => {
+    const body = new ReadableStream({
+      start: (controller) => {
+        controller.error(new DOMException("", "TimeoutError"));
+      },
+    });
+    const queue = { enqueue: <T>(task: () => Promise<T>) => task() };
+    const client = createKokkaiClient({
+      baseUrl: "https://example.com/",
+      queue,
+      fetch: () => Promise.resolve(new Response(body)),
+    });
+
+    await expect(client.fetchSpeeches({ any: "物価" })).rejects.toMatchObject({
+      kind: "network",
+    });
   });
 
   it("[904] 条件の誤りの応答で、kind が badRequest になる", async () => {

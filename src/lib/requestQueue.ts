@@ -24,11 +24,16 @@ const wait = (ms: number): Promise<void> =>
     setTimeout(resolve, ms);
   });
 
-// time までの残り。maxMs より先の時刻は、端末の時計が戻ったものとみなして使わない
+// 端末の時計が少し戻っても間隔を守れるよう、残りは maxMs までとして待つ。
+// 大きく戻ったときは、止まり続けないよう、保存した時刻を使わない
+const MAX_CLOCK_SHIFT_RATIO = 2;
+
+// time までの残り
 const restUntil = (time: number | undefined, maxMs: number): number => {
   if (time === undefined) return 0;
   const restMs = time - Date.now();
-  return restMs > maxMs ? 0 : Math.max(restMs, 0);
+  if (restMs > maxMs * MAX_CLOCK_SHIFT_RATIO) return 0;
+  return Math.min(Math.max(restMs, 0), maxMs);
 };
 
 // 前のリクエストが終わってから次を始め、応答から intervalMs 以上空ける。失敗した応答も1件として数える。
@@ -38,22 +43,33 @@ export const createRequestQueue = ({
   blockMs,
   store,
 }: RequestQueueOptions): RequestQueue => {
+  const isBlocked = (): boolean =>
+    restUntil(store.read()?.blockedUntil, blockMs) > 0;
+  const throwIfBlocked = () => {
+    if (isBlocked()) throw new BusyError("混雑のため、送信を止めています");
+  };
+
   const send = async <T>(task: () => Promise<T>): Promise<T> => {
-    const gate = store.read();
-    if (restUntil(gate?.blockedUntil, blockMs) > 0) {
-      throw new BusyError("混雑のため、送信を止めています");
+    throwIfBlocked();
+    const restMs = restUntil(store.read()?.nextAllowedAt, intervalMs);
+    if (restMs > 0) {
+      await wait(restMs);
+      // ロックを使えないと、待つ間にほかのタブが混雑の応答を受けることがある
+      throwIfBlocked();
     }
-    const restMs = restUntil(gate?.nextAllowedAt, intervalMs);
-    if (restMs > 0) await wait(restMs);
     // 応答の前にタブを閉じても間隔が残るよう、送る前にも書く
     store.write({ nextAllowedAt: Date.now() + intervalMs });
-    let blockedUntil: number | undefined;
+    let isBusy = false;
     try {
       return await task();
     } catch (error) {
-      if (error instanceof BusyError) blockedUntil = Date.now() + blockMs;
+      isBusy = error instanceof BusyError;
       throw error;
     } finally {
+      // 応答を待つ間に、ほかのタブが書いた停止は消さない
+      const blockedUntil = isBusy
+        ? Date.now() + blockMs
+        : store.read()?.blockedUntil;
       store.write({
         nextAllowedAt: Date.now() + intervalMs,
         ...(blockedUntil === undefined ? {} : { blockedUntil }),
