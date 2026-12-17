@@ -23,8 +23,6 @@ const enableMocking = async (): Promise<void> => {
   applyScenario(new URLSearchParams(location.search).get("mock"));
   await worker.start({
     onUnhandledFrame: handleUnhandledFrame,
-    // base が /kokkai-note/ のため、ワーカーもその下から読む
-    serviceWorker: { url: `${import.meta.env.BASE_URL}mockServiceWorker.js` },
   });
 };
 

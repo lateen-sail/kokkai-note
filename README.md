@@ -2,6 +2,8 @@
 
 10のテーマから国会の発言を探し、会議を質問と答弁の会話の形で読めるようにするアプリ。
 
+https://kokkai-note.lateen-sail.dev
+
 ## 必要な環境
 
 - Node.js：`package.json` の `engines` の版
@@ -15,7 +17,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-http://localhost:5173/kokkai-note/
+http://localhost:5173/
 
 ## コマンド
 

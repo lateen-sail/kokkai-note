@@ -1,6 +1,6 @@
 [
   {
-    "path": "dist/kokkai-note/assets/*.js",
+    "path": "dist/assets/*.js",
     "limit": "200 KB",
     "gzip": true
   }

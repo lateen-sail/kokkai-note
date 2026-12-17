@@ -4,9 +4,9 @@
       "startServerCommand": "pnpm start --port 3200",
       "startServerReadyPattern": "Local|Ready",
       "url": [
-        "http://127.0.0.1:3200/kokkai-note/",
-        "http://127.0.0.1:3200/kokkai-note/search?theme=prices",
-        "http://127.0.0.1:3200/kokkai-note/meetings/122204024X00720261106"
+        "http://127.0.0.1:3200/",
+        "http://127.0.0.1:3200/search?theme=prices",
+        "http://127.0.0.1:3200/meetings/122204024X00720261106"
       ],
       "numberOfRuns": 1
     },

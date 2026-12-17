@@ -27,18 +27,16 @@ const fetchDailyFile = async <T>(
   path: string,
   schema: z.ZodMiniType<T>,
 ): Promise<T> => {
-  const response = await fetch(`${import.meta.env.BASE_URL}data/${path}`).catch(
-    (cause: unknown) => {
-      throw new DailyDataError("network", `${path} を読めませんでした`, cause);
-    },
-  );
+  const response = await fetch(`/data/${path}`).catch((cause: unknown) => {
+    throw new DailyDataError("network", `${path} を読めませんでした`, cause);
+  });
   if (!response.ok) {
     throw new DailyDataError(
       "response",
       `${path} の応答が ${response.status} でした`,
     );
   }
-  // ファイルがないと、配信の設定で画面の HTML が 200 で返る
+  // 手元のサーバーは、ファイルがないと画面の HTML を 200 で返す
   const body: unknown = await response.json().catch((cause: unknown) => {
     throw new DailyDataError(
       "response",

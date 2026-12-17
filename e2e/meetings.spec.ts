@@ -7,9 +7,7 @@ test("[2602] 最近の会議で会議を選ぶと、会議の画面へ移る", a
 
   await page.getByRole("link", { name: /衆議院 議院運営委員会 第7号/ }).click();
 
-  await expect(page).toHaveURL(
-    /\/kokkai-note\/meetings\/122204024X00720261106$/,
-  );
+  await expect(page).toHaveURL("./meetings/122204024X00720261106");
   await expect(
     page.getByRole("heading", { level: 1, name: "衆議院 議院運営委員会" }),
   ).toBeVisible();
@@ -51,7 +49,7 @@ test("[2702] 選んでいるチップを、ネイビーの面に白い文字で�
 test("[2701] 絞り込みの条件は、再読み込みしても保つ", async ({ page }) => {
   await page.goto("./meetings");
   await page.getByRole("button", { name: "参議院" }).click();
-  await expect(page).toHaveURL(/\/kokkai-note\/meetings\?filter=/);
+  await expect(page).toHaveURL(/\/meetings\?filter=/);
 
   await page.reload();
 

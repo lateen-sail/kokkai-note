@@ -16,7 +16,7 @@ const createArgs = (url: string): UnhandledFrameArgs =>
 
 describe("handleUnhandledFrame", () => {
   it("[5801] 画面そのものの読み込みは、エラーにせずそのまま通す", () => {
-    const args = createArgs(`${location.origin}/kokkai-note/`);
+    const args = createArgs(`${location.origin}/`);
 
     expect(() => handleUnhandledFrame(args)).not.toThrow();
     expect(args.defaults.error).not.toHaveBeenCalled();

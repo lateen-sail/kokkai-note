@@ -38,14 +38,30 @@
       ]
     }
   ],
-  "rewrites": [
+  "redirects": [
     {
-      "source": "/kokkai-note",
-      "destination": "/kokkai-note/index.html"
+      "source": "/kokkai-note/:path(.*)?",
+      "has": [{ "type": "host", "value": "kokkai-note.vercel.app" }],
+      "destination": "https://kokkai-note.lateen-sail.dev/:path",
+      "permanent": true
     },
     {
-      "source": "/kokkai-note/(.*)",
-      "destination": "/kokkai-note/index.html"
+      "source": "/:path(.*)",
+      "has": [{ "type": "host", "value": "kokkai-note.vercel.app" }],
+      "destination": "https://kokkai-note.lateen-sail.dev/:path",
+      "permanent": true
+    },
+    {
+      "source": "/kokkai-note/:path(.*)?",
+      "has": [{ "type": "host", "value": "kokkai-note.lateen-sail.dev" }],
+      "destination": "https://kokkai-note.lateen-sail.dev/:path",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!data/|assets/).*)",
+      "destination": "/index.html"
     }
   ]
 }

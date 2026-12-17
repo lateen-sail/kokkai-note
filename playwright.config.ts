@@ -7,7 +7,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: process.env.CI ? "github" : "list",
   use: {
-    baseURL: "http://127.0.0.1:3100/kokkai-note/",
+    baseURL: "http://127.0.0.1:3100/",
     trace: "retain-on-failure",
   },
   // 対応するブラウザ（NFR-010）。Chromium で Chrome、Edge、Android Chrome を、
@@ -34,7 +34,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "pnpm build && pnpm start --port 3100",
-    url: "http://127.0.0.1:3100/kokkai-note/",
+    url: "http://127.0.0.1:3100/",
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },
