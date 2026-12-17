@@ -5,15 +5,11 @@ import { delay, http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 
 import { createQueryClient } from "@/lib/queryClient";
+import { dailyMeetings } from "@/mocks/dailyData";
+import { DAILY_ENDPOINTS, KOKKAI_API_BASE } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
 import { createAppRouter } from "@/router";
 import type { MeetingSummary } from "@/types/kokkai";
-
-import meetingListSuccess from "../../fixtures/kokkai/meeting-list/success.json";
-
-const ENDPOINT = "https://kokkai.example.test/api/meeting_list";
-
-const success = { ...meetingListSuccess, nextRecordPosition: null };
 
 const STORED_MEETING: MeetingSummary = {
   id: "stored-1",
@@ -40,17 +36,20 @@ const renderMeetings = (
   return router;
 };
 
-// 1日を過ぎた、保存から復元した会議を持つ QueryClient
+// 1日を過ぎた、前に読んだ会議を持つ QueryClient
 const createStaleQueryClient = () => {
   const queryClient = createQueryClient();
-  queryClient.setQueryData(["recentMeetings", { days: 60 }], [STORED_MEETING], {
-    updatedAt: Date.now() - 2 * 24 * 60 * 60 * 1000,
-  });
+  queryClient.setQueryData(
+    ["dailyMeetings"],
+    { meetings: [STORED_MEETING], themesByMeeting: {} },
+    {
+      updatedAt: Date.now() - 2 * 24 * 60 * 60 * 1000,
+    },
+  );
   return queryClient;
 };
 
 it("[2601] 会議を、開催日ごとにまとめて新しい順に表示する", async () => {
-  server.use(http.get(ENDPOINT, () => HttpResponse.json(success)));
   renderMeetings();
 
   expect(
@@ -61,7 +60,6 @@ it("[2601] 会議を、開催日ごとにまとめて新しい順に表示する
 });
 
 it("[2602] 会議を選ぶと、会議の画面へ移る", async () => {
-  server.use(http.get(ENDPOINT, () => HttpResponse.json(success)));
   const router = renderMeetings();
 
   fireEvent.click(
@@ -81,9 +79,9 @@ it("[2602] 会議を選ぶと、会議の画面へ移る", async () => {
 
 it("[2601] 読み込み中は、読み込み中であることを伝える", async () => {
   server.use(
-    http.get(ENDPOINT, async () => {
+    http.get(DAILY_ENDPOINTS.meetings, async () => {
       await delay("infinite");
-      return HttpResponse.json(success);
+      return HttpResponse.json(dailyMeetings);
     }),
   );
   renderMeetings();
@@ -93,8 +91,8 @@ it("[2601] 読み込み中は、読み込み中であることを伝える", asy
 
 it("[2601] 会議が0件のときは、表示できる会議がないことを表示する", async () => {
   server.use(
-    http.get(ENDPOINT, () =>
-      HttpResponse.json({ numberOfRecords: 0, nextRecordPosition: null }),
+    http.get(DAILY_ENDPOINTS.meetings, () =>
+      HttpResponse.json({ meetings: [], themesByMeeting: {} }),
     ),
   );
   renderMeetings();
@@ -105,7 +103,7 @@ it("[2601] 会議が0件のときは、表示できる会議がないことを�
 });
 
 it("[2601] 取得に失敗すると、取得失敗の表示を出す", async () => {
-  server.use(http.get(ENDPOINT, () => HttpResponse.error()));
+  server.use(http.get(DAILY_ENDPOINTS.meetings, () => HttpResponse.error()));
   renderMeetings();
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -114,8 +112,8 @@ it("[2601] 取得に失敗すると、取得失敗の表示を出す", async () 
   expect(screen.queryByText("表示できる会議はありません")).toBeNull();
 });
 
-it("[2601] 保存した会議の取り直しに失敗すると、取得失敗の表示と保存した会議を両方出す", async () => {
-  server.use(http.get(ENDPOINT, () => HttpResponse.error()));
+it("[2601] 前に読んだ会議の取り直しに失敗すると、取得失敗の表示と前の会議を両方出す", async () => {
+  server.use(http.get(DAILY_ENDPOINTS.meetings, () => HttpResponse.error()));
   renderMeetings(createStaleQueryClient());
 
   expect(await screen.findByRole("alert")).toBeInTheDocument();
@@ -125,7 +123,6 @@ it("[2601] 保存した会議の取り直しに失敗すると、取得失敗の
 });
 
 it("[2701] チップを選ぶと一覧を絞り込み、条件を URL に残す。すべてを選ぶと URL から消す", async () => {
-  server.use(http.get(ENDPOINT, () => HttpResponse.json(success)));
   const router = renderMeetings();
   expect(await screen.findAllByRole("heading", { level: 2 })).toHaveLength(3);
 
@@ -146,7 +143,6 @@ it("[2701] チップを選ぶと一覧を絞り込み、条件を URL に残す�
 });
 
 it("[2701] URL の条件で、初めから絞り込む", async () => {
-  server.use(http.get(ENDPOINT, () => HttpResponse.json(success)));
   renderMeetings(createQueryClient(), "/meetings?filter=衆議院");
 
   expect(await screen.findAllByRole("heading", { level: 2 })).toHaveLength(2);
@@ -157,7 +153,6 @@ it("[2701] URL の条件で、初めから絞り込む", async () => {
 });
 
 it("[2701] URL の条件が知らない値なら、すべてを表示する", async () => {
-  server.use(http.get(ENDPOINT, () => HttpResponse.json(success)));
   renderMeetings(createQueryClient(), "/meetings?filter=unknown");
 
   expect(await screen.findAllByRole("heading", { level: 2 })).toHaveLength(3);
@@ -168,7 +163,6 @@ it("[2701] URL の条件が知らない値なら、すべてを表示する", as
 });
 
 it("[2701] 条件に合う会議がないと、条件を変えるよう伝える", async () => {
-  server.use(http.get(ENDPOINT, () => HttpResponse.json(success)));
   renderMeetings(createQueryClient(), "/meetings?filter=plenary");
 
   expect(
@@ -178,7 +172,6 @@ it("[2701] 条件に合う会議がないと、条件を変えるよう伝える
 });
 
 it("[2801] 会議録の最新の開催日を、絞り込みにかかわらず表示する", async () => {
-  server.use(http.get(ENDPOINT, () => HttpResponse.json(success)));
   renderMeetings(createQueryClient(), "/meetings?filter=参議院");
 
   expect(await screen.findByText("2026-11-06")).toBeInTheDocument();
@@ -186,8 +179,8 @@ it("[2801] 会議録の最新の開催日を、絞り込みにかかわらず表
 
 it("[2801] 会議が0件のときは、最新の開催日を出さない", async () => {
   server.use(
-    http.get(ENDPOINT, () =>
-      HttpResponse.json({ numberOfRecords: 0, nextRecordPosition: null }),
+    http.get(DAILY_ENDPOINTS.meetings, () =>
+      HttpResponse.json({ meetings: [], themesByMeeting: {} }),
     ),
   );
   renderMeetings();
@@ -196,40 +189,19 @@ it("[2801] 会議が0件のときは、最新の開催日を出さない", async
   expect(screen.queryByText(/最新の会議/)).toBeNull();
 });
 
-it("[2903] 会議の行に、テーマのタグを表示し、判定中はそれを伝える", async () => {
-  server.use(
-    http.get(ENDPOINT, async ({ request }) => {
-      // テーマの判定の取得だけを遅らせ、判定中の表示を確かめる
-      if (new URL(request.url).searchParams.has("any")) await delay(50);
-      return HttpResponse.json(success);
-    }),
-  );
+it("[11901][11903] テーマのタグを、会議の一覧と同時に、国会会議録APIに送らずに表示する", async () => {
+  const apiRequests: string[] = [];
+  const onRequest = ({ request }: { request: Request }) => {
+    if (request.url.startsWith(KOKKAI_API_BASE)) apiRequests.push(request.url);
+  };
+  server.events.on("request:start", onRequest);
   renderMeetings();
 
-  expect(
-    await screen.findByText("会議のテーマを読み込んでいます"),
-  ).toBeInTheDocument();
-  const link = await screen.findByRole("link", {
-    name: /衆議院 議院運営委員会 第7号 物価・賃金 子育て 奨学金・教育 ほか 7/,
-  });
-  expect(link).toBeInTheDocument();
-  expect(screen.queryByText("会議のテーマを読み込んでいます")).toBeNull();
-});
-
-it("[2903] テーマの判定の取得に失敗すると、会議の一覧と取得失敗の表示を両方出す", async () => {
-  server.use(
-    http.get(ENDPOINT, ({ request }) =>
-      new URL(request.url).searchParams.has("any")
-        ? HttpResponse.error()
-        : HttpResponse.json(success),
-    ),
+  const [link] = await screen.findAllByRole("link", { name: /議院運営委員会/ });
+  // 一覧が出た時点で、タグもそろっている
+  expect(link).toHaveAccessibleName(
+    /衆議院 議院運営委員会 第7号 物価・賃金 子育て 奨学金・教育 ほか 7/,
   );
-  renderMeetings();
-
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "会議のテーマを読み込めませんでした",
-  );
-  expect(
-    screen.getByRole("link", { name: /衆議院 議院運営委員会 第7号/ }),
-  ).toBeInTheDocument();
+  expect(apiRequests).toEqual([]);
+  server.events.removeListener("request:start", onRequest);
 });

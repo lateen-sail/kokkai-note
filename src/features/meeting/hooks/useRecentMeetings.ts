@@ -1,41 +1,24 @@
-import {
-  fetchRecentMeetingPages,
-  RECENT_DAYS,
-} from "@/features/meeting/utils/recentMeetings";
 import { useKokkaiApi } from "@/hooks/useKokkaiApi";
-import { fetchMeetingList } from "@/lib/kokkaiClient";
-import type { MeetingSummary } from "@/types/kokkai";
+import { fetchDailyMeetings } from "@/lib/dailyData";
+import type { DailyMeetings } from "@/types/dailyData";
 
-type UseRecentMeetings = () => {
-  meetings?: MeetingSummary[];
+type UseRecentMeetings = () => Partial<DailyMeetings> & {
   isPending: boolean;
   isError: boolean;
   retry: () => void;
 };
 
-// API は会議名の順に返すため、すべて取ってから開催日の新しい順に並べる
-const fetchRecentMeetings = async (): Promise<MeetingSummary[]> => {
-  const meetings = await fetchRecentMeetingPages({
-    fetchMeetingList,
-    today: new Date(),
-    // ホームでも裏で取得するため、発言や検索の取得を待たせない
-    enqueueOptions: { priority: "low" },
-  });
-  return meetings.toSorted((a, b) => b.date.localeCompare(a.date));
-};
-
+// 直近60日の会議（開催日の新しい順）と、会議ごとのテーマを、毎日のデータから読む（FR-009、FR-017）
 export const useRecentMeetings: UseRecentMeetings = () => {
-  // 日付が変わっても、取り直しに失敗したときに前の結果を出せるよう、開始日は queryKey に入れない
   const { data, isPending, isError, isRefetching, refetch } = useKokkaiApi({
-    kind: "meetingList",
-    // 期間を変えたときに、前の期間で保存した結果を使わないよう、日数で分ける
-    queryKey: ["recentMeetings", { days: RECENT_DAYS }],
-    queryFn: fetchRecentMeetings,
+    kind: "dailyData",
+    queryKey: ["dailyMeetings"],
+    queryFn: fetchDailyMeetings,
   });
   // 取り直しの間は、失敗の表示を残さず読み込み中にする
   const isRetrying = isError && isRefetching;
   return {
-    ...(data === undefined ? {} : { meetings: data }),
+    ...data,
     isPending: isPending || isRetrying,
     isError: isError && !isRetrying,
     retry: () => {

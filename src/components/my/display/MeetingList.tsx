@@ -8,8 +8,6 @@ import type { MeetingSummary } from "@/types/kokkai";
 type ThemeTagsProps = {
   // 会議の ID ごとのテーマ。渡さないときは、タグの場所を出さない
   themesByMeeting?: Partial<Record<string, ThemeId[]>>;
-  // テーマの判定中。見つかったタグに続けてスケルトンを出す
-  isDetectingThemes?: boolean;
 };
 
 type MeetingListProps = ThemeTagsProps & {
@@ -61,17 +59,12 @@ function ThemeTag({ theme }: { theme: Theme }) {
   );
 }
 
-type MeetingThemesProps = {
-  themeIds: ThemeId[];
-  isDetecting: boolean;
-};
-
-function MeetingThemes({ themeIds, isDetecting }: MeetingThemesProps) {
+function MeetingThemes({ themeIds }: { themeIds: ThemeId[] }) {
   const themes = themeIds
     .map((id) => THEME_BY_ID.get(id))
     .filter((theme) => theme !== undefined);
   const rest = themes.length - MAX_THEME_TAGS;
-  if (themes.length === 0 && !isDetecting) return null;
+  if (themes.length === 0) return null;
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1">
       {/* タグはリンクの名前に入るため、読み上げで区切れるよう間に空白を置く */}
@@ -83,24 +76,13 @@ function MeetingThemes({ themeIds, isDetecting }: MeetingThemesProps) {
       {rest > 0 ? (
         <span className="text-caption text-subtle-foreground">ほか {rest}</span>
       ) : null}
-      {isDetecting ? (
-        <span
-          data-slot="theme-skeleton"
-          aria-hidden="true"
-          className="h-6 w-20 animate-pulse rounded-full bg-muted motion-reduce:animate-none"
-        />
-      ) : null}
     </div>
   );
 }
 
 type MeetingRowProps = ThemeTagsProps & { meeting: MeetingSummary };
 
-function MeetingRow({
-  meeting,
-  themesByMeeting,
-  isDetectingThemes = false,
-}: MeetingRowProps) {
+function MeetingRow({ meeting, themesByMeeting }: MeetingRowProps) {
   return (
     <li>
       <Link
@@ -124,10 +106,7 @@ function MeetingRow({
             </span>
           </p>
           {themesByMeeting === undefined ? null : (
-            <MeetingThemes
-              themeIds={themesByMeeting[meeting.id] ?? []}
-              isDetecting={isDetectingThemes}
-            />
+            <MeetingThemes themeIds={themesByMeeting[meeting.id] ?? []} />
           )}
         </div>
         <p className="inline-flex shrink-0 items-center gap-1 text-caption text-subtle-foreground">

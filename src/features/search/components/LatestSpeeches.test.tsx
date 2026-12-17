@@ -5,14 +5,14 @@ import { expect, it } from "vitest";
 import { LatestSpeeches } from "@/features/search/components/LatestSpeeches";
 import { themeOfDay } from "@/features/search/utils/themeOfDay";
 import { createQueryClient } from "@/lib/queryClient";
+import { dailySpeeches } from "@/mocks/dailyData";
+import { DAILY_ENDPOINTS } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
 import { renderWithProviders } from "@/test/render";
+import type { DailyThemeSpeeches } from "@/types/dailyData";
 import type { Speech } from "@/types/kokkai";
 
-import speechEmpty from "../../../../fixtures/kokkai/speech/empty.json";
-import speechSuccess from "../../../../fixtures/kokkai/speech/success.json";
-
-const SPEECH_ENDPOINT = "https://kokkai.example.test/api/speech";
+const EMPTY: DailyThemeSpeeches = { total: 0, items: [] };
 
 const RETRY_DELAY_MS = 100;
 
@@ -45,18 +45,18 @@ it("[3301] 今日のテーマの新しい発言を、発言カードで表示す
   expect(screen.queryByText(/^今日は/)).toBeNull();
 });
 
-it("[11709] 新しい発言を4件求め、4件表示する", async () => {
-  const [record] = speechSuccess.speechRecord;
-  const requested: (string | null)[] = [];
+it("[11709][11902] 今日のテーマの毎日のデータから、新しい発言を4件表示する", async () => {
+  const [speech] = dailySpeeches.items;
+  const files: unknown[] = [];
   server.use(
-    http.get(SPEECH_ENDPOINT, ({ request }) => {
-      const count = new URL(request.url).searchParams.get("maximumRecords");
-      requested.push(count);
+    http.get(DAILY_ENDPOINTS.speeches, ({ params }) => {
+      files.push(params.file);
       return HttpResponse.json({
-        ...speechSuccess,
-        speechRecord: Array.from({ length: Number(count) }, (_, index) => ({
-          ...record,
-          speechID: `speech-${String(index)}`,
+        ...dailySpeeches,
+        items: Array.from({ length: 20 }, (_, index) => ({
+          ...speech,
+          id: `speech-${String(index)}`,
+          speaker: `発言者${String(index)}`,
         })),
       });
     }),
@@ -64,11 +64,12 @@ it("[11709] 新しい発言を4件求め、4件表示する", async () => {
   renderWithProviders(<LatestSpeeches />);
 
   expect(await screen.findAllByRole("article")).toHaveLength(4);
-  expect(requested).toEqual(["4"]);
+  expect(screen.getByText("発言者3")).toBeInTheDocument();
+  expect(files).toEqual([`${themeOfDay(new Date()).id}.json`]);
 });
 
 it("[1101] 取得に失敗すると、読み込めなかったことを表示する", async () => {
-  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
+  server.use(http.get(DAILY_ENDPOINTS.speeches, () => HttpResponse.error()));
 
   renderWithProviders(<LatestSpeeches />);
 
@@ -78,7 +79,7 @@ it("[1101] 取得に失敗すると、読み込めなかったことを表示す
 });
 
 it("[1802] 取得に失敗すると、新しい発言の場所に取得失敗の表示を出す", async () => {
-  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
+  server.use(http.get(DAILY_ENDPOINTS.speeches, () => HttpResponse.error()));
 
   renderWithProviders(<LatestSpeeches />);
 
@@ -98,8 +99,10 @@ it("[1803] 再読み込みのボタンを押すと、新しい発言だけを取
   });
   // 取り直しの間の表示を見るため、2回目は少し待ってから見本のデータを返す
   server.use(
-    http.get(SPEECH_ENDPOINT, () => HttpResponse.error(), { once: true }),
-    http.get(SPEECH_ENDPOINT, async () => {
+    http.get(DAILY_ENDPOINTS.speeches, () => HttpResponse.error(), {
+      once: true,
+    }),
+    http.get(DAILY_ENDPOINTS.speeches, async () => {
       await delay(RETRY_DELAY_MS);
     }),
   );
@@ -116,24 +119,26 @@ it("[1803] 再読み込みのボタンを押すと、新しい発言だけを取
   expect(await screen.findAllByRole("article")).toHaveLength(3);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(requests).toHaveLength(2);
-  expect(requests.every((url) => url.startsWith(SPEECH_ENDPOINT))).toBe(true);
+  expect(requests.every((url) => url.includes("/data/speeches/"))).toBe(true);
   server.events.removeAllListeners();
 });
 
 it("[1101] 発言がないと、ないことを表示する", async () => {
-  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.json(speechEmpty)));
+  server.use(
+    http.get(DAILY_ENDPOINTS.speeches, () => HttpResponse.json(EMPTY)),
+  );
 
   renderWithProviders(<LatestSpeeches />);
 
   expect(await screen.findByText("新しい発言はありません")).toBeInTheDocument();
 });
 
-it("[5602] 保存した結果の取り直しに失敗すると、保存した発言と取得失敗の表示を両方出す", async () => {
-  server.use(http.get(SPEECH_ENDPOINT, () => HttpResponse.error()));
+it("[5602] 前に読んだ結果の取り直しに失敗すると、保存した発言と取得失敗の表示を両方出す", async () => {
+  server.use(http.get(DAILY_ENDPOINTS.speeches, () => HttpResponse.error()));
   const queryClient = createQueryClient();
-  // 1日を過ぎた、保存から復元した結果
+  // 1日を過ぎた、前に読んだ結果
   queryClient.setQueryData(
-    ["speeches", { any: themeOfDay(new Date()).keyword, maximumRecords: 4 }],
+    ["themeSpeeches", themeOfDay(new Date()).id],
     { total: 1, items: [{ ...STORED_SPEECH }] },
     { updatedAt: Date.now() - 2 * 24 * 60 * 60 * 1000 },
   );
@@ -150,15 +155,17 @@ it("[5602] 保存した結果の取り直しに失敗すると、保存した発
 
 it("[5602] 保存した発言を出したまま取り直すと、読み込み中の表示を添え、成功すると失敗の表示を消す", async () => {
   server.use(
-    http.get(SPEECH_ENDPOINT, () => HttpResponse.error(), { once: true }),
-    http.get(SPEECH_ENDPOINT, async () => {
+    http.get(DAILY_ENDPOINTS.speeches, () => HttpResponse.error(), {
+      once: true,
+    }),
+    http.get(DAILY_ENDPOINTS.speeches, async () => {
       await delay(RETRY_DELAY_MS);
-      return HttpResponse.json(speechEmpty);
+      return HttpResponse.json(EMPTY);
     }),
   );
   const queryClient = createQueryClient();
   queryClient.setQueryData(
-    ["speeches", { any: themeOfDay(new Date()).keyword, maximumRecords: 4 }],
+    ["themeSpeeches", themeOfDay(new Date()).id],
     { total: 1, items: [{ ...STORED_SPEECH }] },
     { updatedAt: Date.now() - 2 * 24 * 60 * 60 * 1000 },
   );

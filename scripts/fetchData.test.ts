@@ -7,6 +7,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { THEME_IDS } from "@/lib/themes";
 import {
+  dailyMeetings,
+  dailySpeeches,
+  dailyThemeCounts,
+} from "@/mocks/dailyData";
+import {
   dailyDataSchema,
   dailyMeetingsSchema,
   dailyThemeCountsSchema,
@@ -120,6 +125,14 @@ it("[11801] 発言数、テーマごとの発言、会議のファイルを作�
     "2026-10-30",
     "2026-10-28",
   ]);
+});
+
+it("[11902] 単体テストと開発のモックで使う見本が、作ったファイルと同じ", async () => {
+  await run({ env: {} });
+
+  expect(await readJson("theme-counts.json")).toEqual(dailyThemeCounts);
+  expect(await readJson("speeches/prices.json")).toEqual(dailySpeeches);
+  expect(await readJson("meetings.json")).toEqual(dailyMeetings);
 });
 
 it("[11801] 画面と同じ条件で取得し、語の当たった会議にテーマを付ける", async () => {

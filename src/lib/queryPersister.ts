@@ -2,7 +2,7 @@ import {
   type AsyncPersistRetryer,
   createAsyncStoragePersister,
 } from "@tanstack/query-async-storage-persister";
-import type { QueryState } from "@tanstack/react-query";
+import type { Query } from "@tanstack/react-query";
 import {
   type AsyncStorage,
   type PersistedClient,
@@ -15,7 +15,7 @@ import { version as appVersion } from "../../package.json";
 
 type PersistOptions = {
   key: string;
-  shouldPersist: (state: QueryState) => boolean;
+  shouldPersist: (query: Pick<Query, "state" | "meta">) => boolean;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -31,11 +31,13 @@ export const PERSIST_MAX_AGE_MS = 30 * DAY_MS;
 export const PERSIST_BUSTER = appVersion;
 
 // 一度も成功していない結果は残さない。取り直しに失敗した結果は、前の成功の結果を残す
-// （adr/20261127-show-stale-result-on-fetch-error.md）
+// （adr/20261127-show-stale-result-on-fetch-error.md）。
+// 毎日のデータは、useKokkaiApi の CACHE_POLICY が meta で外す
 const PERSIST_OPTIONS: PersistOptions = {
   key: PERSIST_KEY,
-  shouldPersist: ({ status, data }) =>
-    status === "success" || (status === "error" && data !== undefined),
+  shouldPersist: ({ state: { status, data }, meta }) =>
+    meta?.shouldPersist !== false &&
+    (status === "success" || (status === "error" && data !== undefined)),
 };
 
 const indexedDbStorage: AsyncStorage = {
@@ -265,6 +267,6 @@ export const createPersistOptions = ({
   maxAge: PERSIST_MAX_AGE_MS,
   buster: PERSIST_BUSTER,
   dehydrateOptions: {
-    shouldDehydrateQuery: (query) => PERSIST_OPTIONS.shouldPersist(query.state),
+    shouldDehydrateQuery: (query) => PERSIST_OPTIONS.shouldPersist(query),
   },
 });

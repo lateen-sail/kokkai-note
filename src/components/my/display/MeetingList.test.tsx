@@ -63,9 +63,6 @@ it("[2903] 会議の行に、関係するテーマのタグを表示する", asy
     [...row.querySelectorAll(THEME_TAG)].map((tag) => tag.textContent),
   ).toEqual(["物価・賃金", "年金"]);
   expect(rowWithout.querySelectorAll(THEME_TAG)).toHaveLength(0);
-  expect(
-    row.querySelector('[data-slot="theme-skeleton"]'),
-  ).not.toBeInTheDocument();
 });
 
 it("[2903] タグは3つまで表示し、残りは数で示す", async () => {
@@ -83,26 +80,9 @@ it("[2903] タグは3つまで表示し、残りは数で示す", async () => {
   expect(within(row).getByText("ほか 2")).toBeInTheDocument();
 });
 
-it("[2903] 判定中は、見つかったタグに続けてスケルトンを表示する", async () => {
-  renderWithProviders(
-    <MeetingList
-      meetings={[MEETING]}
-      themesByMeeting={{ [MEETING.id]: ["pension"] }}
-      isDetectingThemes
-    />,
-  );
-
-  const row = await screen.findByRole("listitem");
-  expect(row.querySelector(THEME_TAG)).toHaveTextContent("年金");
-  expect(row.querySelector('[data-slot="theme-skeleton"]')).toBeInTheDocument();
-});
-
 it("[2903] テーマを渡さないときは、タグの場所を出さない", async () => {
   renderWithProviders(<MeetingList meetings={[MEETING]} />);
 
   const row = await screen.findByRole("listitem");
   expect(row.querySelectorAll(THEME_TAG)).toHaveLength(0);
-  expect(
-    row.querySelector('[data-slot="theme-skeleton"]'),
-  ).not.toBeInTheDocument();
 });

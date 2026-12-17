@@ -10,6 +10,7 @@ import { clear, get, set } from "idb-keyval";
 import { http, HttpResponse } from "msw";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { CACHE_POLICY } from "@/hooks/useKokkaiApi";
 import { fetchSpeeches } from "@/lib/kokkaiClient";
 import { createQueryClient } from "@/lib/queryClient";
 import {
@@ -648,4 +649,24 @@ it("[6001] 2つのタブが同時に保存しても、両方の結果が残る",
   ]);
 
   expect(await readSavedQueries()).toHaveLength(2);
+});
+
+it("[11906] 毎日のデータは保存せず、開き直すと新しいデータを読む", async () => {
+  const queryClient = createQueryClient();
+  renderWithPersist(queryClient);
+  await queryClient.query({
+    queryKey: ["dailyMeetings"],
+    queryFn: () => Promise.resolve("前の日のデータ"),
+    meta: CACHE_POLICY.dailyData.meta,
+  });
+  expect(queryClient.getQueryData(["dailyMeetings"])).toBe("前の日のデータ");
+
+  await waitFor(
+    async () => {
+      expect(
+        (await readStoredQueries())?.map(({ queryKey }) => queryKey),
+      ).toEqual([["speeches", { any: "物価" }]]);
+    },
+    { timeout: PERSIST_WAIT_MS },
+  );
 });

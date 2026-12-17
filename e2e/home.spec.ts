@@ -15,23 +15,46 @@ test("[3301] 新しい発言が、発言カードで表示される", async ({ p
   await expect(latest.getByText(/地方創生を担当する/).first()).toBeVisible();
 });
 
-test("[2802] 会議録の最新の開催日を表示し、その取得で新しい発言を待たせない", async ({
+for (const { path, ready } of [
+  { path: "./", ready: "最新の会議 2026-11-06 開催" },
+  { path: "./meetings", ready: "最新の会議 2026-11-06 開催" },
+  { path: "./search?theme=prices", ready: "144,750 件の発言" },
+]) {
+  test(`[11901] ${path} を開いただけでは、国会会議録APIに送らない`, async ({
+    page,
+  }) => {
+    const requests: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).hostname === "kokkai.ndl.go.jp")
+        requests.push(request.url());
+    });
+    await page.goto(path);
+
+    await expect(page.getByText(ready)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(requests).toEqual([]);
+  });
+}
+
+test("[11902] 発言数、日替わりのテーマの発言、最近の会議、最新の開催日を表示する", async ({
   page,
 }) => {
-  const requests: string[] = [];
-  page.on("request", (request) => {
-    const { hostname, pathname } = new URL(request.url());
-    if (hostname === "kokkai.ndl.go.jp") requests.push(pathname);
-  });
   await page.goto("./");
+
+  await expect(page.getByText("最新の会議 2026-11-06 開催")).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "テーマの付箋" })
+      .getByRole("link", { name: /144,750 件$/ }),
+  ).toHaveCount(10);
   await expect(
     page.getByRole("region", { name: "新しい発言" }).getByRole("article"),
   ).toHaveCount(3);
-  expect(requests[0]).toBe("/api/speech");
-
-  await expect(page.getByText("最新の会議 2026-11-06 開催")).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(
+    page
+      .getByRole("region", { name: "最近の会議", exact: true })
+      .getByRole("link", { name: /発言 .* 件/ }),
+  ).toHaveCount(3);
 });
 
 test("[3201] テーマの付箋を選ぶと、そのテーマの検索結果へ移る", async ({
@@ -46,30 +69,48 @@ test("[3201] テーマの付箋を選ぶと、そのテーマの検索結果へ�
   await expect(page).toHaveURL(/\/kokkai-note\/search\?theme=parenting$/);
 });
 
-test("[3202] 発言数は、取得できるまでスケルトンを表示し、再読み込みしても取得し直さない", async ({
-  page,
-}) => {
-  const words: (string | null)[] = [];
-  page.on("request", (request) => {
-    const { searchParams } = new URL(request.url());
-    if (searchParams.has("from") && searchParams.has("any"))
-      words.push(searchParams.get("any"));
+test("[3202] 発言数は、読めるまでスケルトンを表示する", async ({ page }) => {
+  let release = () => {};
+  const isReleased = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/data/theme-counts.json", async (route) => {
+    await isReleased;
+    await route.continue();
   });
   await page.goto("./");
   const prices = page
     .getByRole("list", { name: "テーマの付箋" })
     .getByRole("link", { name: /^物価・賃金/ });
   await expect(prices).toHaveAccessibleName(/発言数を読み込んでいます$/);
-  await expect(prices).toHaveAccessibleName(/144,750 件$/, {
-    timeout: 20_000,
-  });
 
-  // 保存が終わるのを待つ
-  await page.waitForTimeout(1500);
-  await page.reload();
+  release();
 
   await expect(prices).toHaveAccessibleName(/144,750 件$/);
-  expect(words.filter((word) => word === "物価")).toHaveLength(1);
+});
+
+test("[11906] 翌日に開くと、保存した前の日のデータではなく、新しいデータを表示する", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await expect(page.getByText("最新の会議 2026-11-06 開催")).toBeVisible();
+  // 保存は1秒ごとにまとめて書くため、終わるのを待つ
+  await page.waitForTimeout(1500);
+
+  await page.route("**/data/meetings.json", async (route) => {
+    const response = await route.fetch();
+    const daily = (await response.json()) as { meetings: { date: string }[] };
+    const [latest, ...rest] = daily.meetings;
+    await route.fulfill({
+      json: {
+        ...daily,
+        meetings: [{ ...latest, date: "2026-11-07" }, ...rest],
+      },
+    });
+  });
+  await page.reload();
+
+  await expect(page.getByText("最新の会議 2026-11-07 開催")).toBeVisible();
 });
 
 for (const { reducedMotion, isTilted } of [
@@ -96,7 +137,7 @@ test("[3302] 最近の会議を選ぶと、会議の画面へ移る", async ({ p
   await page
     .getByRole("region", { name: "最近の会議", exact: true })
     .getByRole("link", { name: /衆議院 議院運営委員会 第7号/ })
-    .click({ timeout: 15_000 });
+    .click();
 
   await expect(page).toHaveURL(/\/meetings\/122204024X00720261106$/);
 });
