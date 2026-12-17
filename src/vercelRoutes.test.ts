@@ -72,7 +72,8 @@ describe("vercel.json の X-Robots-Tag", () => {
       ({ source, headers }) =>
         toPattern(source).test(pathname) &&
         headers.some(
-          ({ key, value }) => key === "X-Robots-Tag" && value === "noindex",
+          ({ key, value }) =>
+            key === "X-Robots-Tag" && value === "noindex, nofollow",
         ),
     );
 

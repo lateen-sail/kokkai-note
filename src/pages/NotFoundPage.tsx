@@ -5,7 +5,7 @@ export function NotFoundPage() {
     <>
       {/* 当たるルートがなく head を使えないため、ここで題と noindex を付ける（NFR-021） */}
       <title>ページが見つかりません - 国会ノート</title>
-      <meta name="robots" content="noindex" />
+      <meta name="robots" content="noindex, nofollow" />
       <h1>ページが見つかりません</h1>
       <p>URL を確かめるか、ホームから探してください</p>
       <Link

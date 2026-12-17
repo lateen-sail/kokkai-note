@@ -56,7 +56,7 @@ for (const { path, title } of HIDDEN_PAGES) {
 
     await expect(page).toHaveTitle(title);
     await expect(page.locator("title")).toHaveCount(1);
-    await expect(robots(page)).toHaveAttribute("content", "noindex");
+    await expect(robots(page)).toHaveAttribute("content", "noindex, nofollow");
   });
 }
 
@@ -84,4 +84,10 @@ test("[12303] robots.txt からサイトマップをたどれ、載せる3画面
     ([, url]) => url,
   );
   expect(urls).toEqual([`${ORIGIN}/`, `${ORIGIN}/meetings`, `${ORIGIN}/about`]);
+});
+
+test("[12301] JavaScript が動く前も、題がある", async ({ request }) => {
+  expect(await (await request.get("/")).text()).toContain(
+    "<title>国会ノート</title>",
+  );
 });

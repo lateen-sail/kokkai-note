@@ -23,7 +23,7 @@ describe("pageHead", () => {
   it("[12302] 載せない画面には、noindex を付ける", () => {
     expect(pageHead({ title: "会議", isIndexed: false }).meta).toContainEqual({
       name: "robots",
-      content: "noindex",
+      content: "noindex, nofollow",
     });
   });
 });
