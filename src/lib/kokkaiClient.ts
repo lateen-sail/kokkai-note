@@ -1,6 +1,10 @@
 import { z } from "zod/mini";
 
-import { createRequestQueue, type EnqueueOptions } from "@/lib/requestQueue";
+import {
+  createRequestQueue,
+  type EnqueueOptions,
+  type RequestQueue,
+} from "@/lib/requestQueue";
 import type {
   House,
   Meeting,
@@ -28,6 +32,25 @@ export type KokkaiQuery = {
   maximumRecords?: number;
 };
 
+export type KokkaiClient = {
+  fetchSpeeches: (
+    query: KokkaiQuery,
+    enqueueOptions?: EnqueueOptions,
+  ) => Promise<Page<Speech>>;
+  fetchMeetingList: (
+    query: KokkaiQuery,
+    enqueueOptions?: EnqueueOptions,
+  ) => Promise<Page<MeetingSummary>>;
+  fetchMeeting: (meetingId: string) => Promise<Meeting>;
+};
+
+type KokkaiClientOptions = {
+  baseUrl: string;
+  queue: RequestQueue;
+  // 見本のデータを返す関数に差し替えるために使う。省くと本物の fetch
+  fetch?: typeof fetch;
+};
+
 export type KokkaiApiErrorKind =
   "network" | "badRequest" | "server" | "response";
 
@@ -53,9 +76,7 @@ export class KokkaiApiError extends Error {
 const MEETING_INFO_ORDER = 0;
 const SERVER_ERROR_STATUS = 500;
 // 提供元の負担を小さく保つため、前の応答から空ける時間（NFR-019）
-const REQUEST_INTERVAL_MS = 3000;
-
-const requestQueue = createRequestQueue({ intervalMs: REQUEST_INTERVAL_MS });
+export const REQUEST_INTERVAL_MS = 3000;
 
 type QueryParams = Record<string, string | number | undefined>;
 
@@ -65,11 +86,12 @@ type RequestOptions<T> = {
   schema: z.ZodMiniType<T>;
 };
 
-const apiBaseUrl = (): string =>
-  z.url().parse(import.meta.env.VITE_KOKKAI_API_BASE);
-
-const buildUrl = (endpoint: string, params: QueryParams): URL => {
-  const url = new URL(`${apiBaseUrl()}/${endpoint}`);
+const buildUrl = (
+  baseUrl: string,
+  endpoint: string,
+  params: QueryParams,
+): URL => {
+  const url = new URL(`${baseUrl}/${endpoint}`);
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) url.searchParams.set(key, String(value));
   }
@@ -89,13 +111,13 @@ const toHttpError = async (response: Response): Promise<KokkaiApiError> => {
   });
 };
 
-const send = async <T>({
-  endpoint,
-  params,
-  schema,
-}: RequestOptions<T>): Promise<T> => {
-  const url = buildUrl(endpoint, params);
-  const response = await fetch(url).catch((cause: unknown) => {
+const send = async <T>(
+  { endpoint, params, schema }: RequestOptions<T>,
+  baseUrl: string,
+  fetchUrl: typeof fetch,
+): Promise<T> => {
+  const url = buildUrl(baseUrl, endpoint, params);
+  const response = await fetchUrl(url).catch((cause: unknown) => {
     throw new KokkaiApiError({
       kind: "network",
       message: "国会会議録APIに接続できませんでした",
@@ -121,11 +143,6 @@ const send = async <T>({
   }
   return result.data;
 };
-
-const request = <T>(
-  options: RequestOptions<T>,
-  enqueueOptions?: EnqueueOptions,
-): Promise<T> => requestQueue.enqueue(() => send(options), enqueueOptions);
 
 const isSpeech = ({ speechOrder }: { speechOrder: number }): boolean =>
   speechOrder !== MEETING_INFO_ORDER;
@@ -192,50 +209,75 @@ const toPage = <T>(
   ...(nextRecordPosition === null ? {} : { nextPosition: nextRecordPosition }),
 });
 
-export const fetchSpeeches = async (
-  query: KokkaiQuery,
-  enqueueOptions?: EnqueueOptions,
-): Promise<Page<Speech>> => {
-  const response = await request(
-    {
-      endpoint: "speech",
-      params: query,
-      schema: speechResponseSchema,
+// ビルドのスクリプトでも使えるよう、ベースURLと順番待ちを渡して作る
+export const createKokkaiClient = ({
+  baseUrl,
+  queue,
+  fetch: fetchUrl = fetch,
+}: KokkaiClientOptions): KokkaiClient => {
+  const request = <T>(
+    options: RequestOptions<T>,
+    enqueueOptions?: EnqueueOptions,
+  ): Promise<T> =>
+    queue.enqueue(() => send(options, baseUrl, fetchUrl), enqueueOptions);
+
+  return {
+    fetchSpeeches: async (query, enqueueOptions) => {
+      const response = await request(
+        { endpoint: "speech", params: query, schema: speechResponseSchema },
+        enqueueOptions,
+      );
+      const records = response.speechRecord ?? [];
+      return toPage(response, records.filter(isSpeech).map(toSpeech));
     },
-    enqueueOptions,
-  );
-  const records = response.speechRecord ?? [];
-  return toPage(response, records.filter(isSpeech).map(toSpeech));
+
+    fetchMeetingList: async (query, enqueueOptions) => {
+      const response = await request(
+        {
+          endpoint: "meeting_list",
+          params: query,
+          schema: meetingListResponseSchema,
+        },
+        enqueueOptions,
+      );
+      const records = response.meetingRecord ?? [];
+      return toPage(response, records.map(toMeetingSummary));
+    },
+
+    fetchMeeting: async (meetingId) => {
+      const response = await request({
+        endpoint: "meeting",
+        params: { issueID: meetingId },
+        schema: meetingResponseSchema,
+      });
+      const record = response.meetingRecord?.[0];
+      if (record === undefined) {
+        throw new KokkaiApiError({
+          kind: "response",
+          message: `会議 ${meetingId} が見つかりませんでした`,
+        });
+      }
+      return toMeeting(record);
+    },
+  };
 };
 
-export const fetchMeetingList = async (
-  query: KokkaiQuery,
-  enqueueOptions?: EnqueueOptions,
-): Promise<Page<MeetingSummary>> => {
-  const response = await request(
-    {
-      endpoint: "meeting_list",
-      params: query,
-      schema: meetingListResponseSchema,
-    },
-    enqueueOptions,
-  );
-  const records = response.meetingRecord ?? [];
-  return toPage(response, records.map(toMeetingSummary));
-};
+// 画面からの取得は、すべて同じ順番待ちに並べる
+const browserQueue = createRequestQueue({ intervalMs: REQUEST_INTERVAL_MS });
 
-export const fetchMeeting = async (meetingId: string): Promise<Meeting> => {
-  const response = await request({
-    endpoint: "meeting",
-    params: { issueID: meetingId },
-    schema: meetingResponseSchema,
+// Node には import.meta.env がないため、読み込んだときではなく、取得するときに読む
+const browserClient = (): KokkaiClient =>
+  createKokkaiClient({
+    baseUrl: z.url().parse(import.meta.env.VITE_KOKKAI_API_BASE),
+    queue: browserQueue,
   });
-  const record = response.meetingRecord?.[0];
-  if (record === undefined) {
-    throw new KokkaiApiError({
-      kind: "response",
-      message: `会議 ${meetingId} が見つかりませんでした`,
-    });
-  }
-  return toMeeting(record);
-};
+
+export const fetchSpeeches: KokkaiClient["fetchSpeeches"] = async (...args) =>
+  browserClient().fetchSpeeches(...args);
+
+export const fetchMeetingList: KokkaiClient["fetchMeetingList"] = async (
+  ...args
+) => browserClient().fetchMeetingList(...args);
+
+export const fetchMeeting: KokkaiClient["fetchMeeting"] = async (...args) =>
+  browserClient().fetchMeeting(...args);

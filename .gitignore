@@ -12,6 +12,7 @@
 node_modules/
 
 /public/THIRD_PARTY_LICENSES.txt
+/public/data/
 /.next/
 /out/
 /dist/

@@ -1,0 +1,20 @@
+name: Refresh data
+
+# 本番のビルドを始める。データの取得は、ビルドの中の pnpm data が行う
+on:
+  schedule:
+    # 毎日 5:10（日本時間）。混み合う毎時0分を避ける
+    - cron: "10 20 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # URL を知っていれば誰でもビルドを始められるため、Secret で渡し、応答もログに出さない
+      - run: curl -fsS --max-time 60 -o /dev/null -X POST "$DEPLOY_HOOK_URL"
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}

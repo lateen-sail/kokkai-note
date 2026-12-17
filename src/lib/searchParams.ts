@@ -1,3 +1,4 @@
+import { monthsBefore } from "@/lib/japanDate";
 import type { KokkaiQuery } from "@/lib/kokkaiClient";
 import type { ThemeId } from "@/lib/themes";
 
@@ -81,20 +82,6 @@ export function toFilterParams(filter: SearchFilter): FilterParams {
 const PERIOD_MONTHS: Record<(typeof PERIODS)[number], number> = {
   "3months": 3,
   "1year": 12,
-};
-
-const pad = (value: number): string => String(value).padStart(2, "0");
-
-// 月の日数が足りないときは、その月の末日にする（5月31日の3か月前は2月28日）
-const monthsBefore = (today: Date, months: number): string => {
-  const first = new Date(today.getFullYear(), today.getMonth() - months, 1);
-  const lastDay = new Date(
-    first.getFullYear(),
-    first.getMonth() + 1,
-    0,
-  ).getDate();
-  const day = Math.min(today.getDate(), lastDay);
-  return `${String(first.getFullYear())}-${pad(first.getMonth() + 1)}-${pad(day)}`;
 };
 
 // 期間は今日から数えた開始日（from）にし、終わりの日（until）は付けない
