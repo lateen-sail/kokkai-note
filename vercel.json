@@ -30,7 +30,12 @@
         {
           "key": "Content-Security-Policy",
           "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://kokkai.ndl.go.jp; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-        },
+        }
+      ]
+    },
+    {
+      "source": "/((?!$|meetings$|about$).*)",
+      "headers": [
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"

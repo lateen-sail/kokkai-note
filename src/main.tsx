@@ -28,6 +28,9 @@ const enableMocking = async (): Promise<void> => {
 
 await enableMocking();
 
+// 読み込みの間だけ index.html の題を出し、画面ごとの題と2つにならないよう外す
+document.querySelector("title")?.remove();
+
 const root = document.getElementById("root");
 if (!root) throw new Error("root の要素がない");
 

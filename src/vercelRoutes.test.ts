@@ -65,3 +65,31 @@ describe("vercel.json の書き換え", () => {
     },
   );
 });
+
+describe("vercel.json の X-Robots-Tag", () => {
+  const isHidden = (pathname: string) =>
+    vercelConfig.headers.some(
+      ({ source, headers }) =>
+        toPattern(source).test(pathname) &&
+        headers.some(
+          ({ key, value }) =>
+            key === "X-Robots-Tag" && value === "noindex, nofollow",
+        ),
+    );
+
+  it.each(["/", "/meetings", "/about"])(
+    "[12301] %s に noindex を付けない",
+    (pathname) => {
+      expect(isHidden(pathname)).toBe(false);
+    },
+  );
+
+  it.each([
+    "/search",
+    "/meetings/122204024X00720261106",
+    "/no-such-page",
+    "/data/meetings.json",
+  ])("[12302] %s に noindex を付ける", (pathname) => {
+    expect(isHidden(pathname)).toBe(true);
+  });
+});
