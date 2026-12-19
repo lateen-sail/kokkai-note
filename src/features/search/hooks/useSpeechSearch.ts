@@ -48,8 +48,7 @@ const toDailyTheme = (
 
 // 取得元で変わる設定。続きは、いつも API から取る
 const toPageOptions = (params: SearchQuery, filter: SearchFilter) => {
-  // 期間の開始日は日付で決まるため、同じ日のうちは同じ queryKey になる
-  const filterQuery = toFilterQuery(filter, new Date());
+  const filterQuery = toFilterQuery(filter);
   const query = { ...toQuery(params), ...filterQuery };
   const dailyTheme = toDailyTheme(params, filterQuery);
   return {

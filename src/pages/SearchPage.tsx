@@ -18,8 +18,15 @@ export function SearchPage() {
   const query = parseSearchParams(search);
   // 絞り込みは URL に持たせ、共有や再読み込みでも保つ（FR-011）
   const filter = parseSearchFilter(search);
+  // ルーターはスキーマにないクエリも引き継ぐため、廃止した period などを残さないよう、条件と絞り込みだけで組み立てる
   const onFilterChange = (next: SearchFilter) => {
-    void navigate({ search: (prev) => ({ ...prev, ...toFilterParams(next) }) });
+    void navigate({
+      search: (prev) => ({
+        theme: prev.theme,
+        q: prev.q,
+        ...toFilterParams(next),
+      }),
+    });
   };
   const filterProps = { filter, onFilterChange };
   if (query?.kind === "theme") {

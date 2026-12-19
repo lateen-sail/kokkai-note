@@ -178,7 +178,7 @@ test("[11602] 廃止した speaker の URL は、条件のない検索結果の�
   await expect(page.getByRole("article")).toHaveCount(0);
 });
 
-test("[2502] 絞り込みの条件が URL に入り、再読み込みしても条件と結果が保たれる", async ({
+test("[2502][13102] 絞り込みの条件が URL に入り、再読み込みしても条件と結果が保たれる。period は残らない", async ({
   page,
 }) => {
   const requests: URL[] = [];
@@ -187,29 +187,29 @@ test("[2502] 絞り込みの条件が URL に入り、再読み込みしても�
       requests.push(new URL(request.url()));
     }
   });
-  await page.goto("./search?theme=prices");
+  // 期間の絞り込みがあったころに共有された URL
+  await page.goto("./search?theme=prices&period=1year");
 
-  await page.getByRole("combobox", { name: "期間" }).selectOption("1year");
+  await expect(page.getByRole("combobox", { name: "期間" })).toHaveCount(0);
   await page.getByRole("combobox", { name: "院" }).selectOption("衆議院");
   const meeting = page.getByRole("searchbox", { name: "会議名" });
   await meeting.fill("総務委員会");
   await meeting.press("Enter");
 
-  await expect(page).toHaveURL(/period=1year/);
   await expect(page).toHaveURL(/house=/);
   await expect(page).toHaveURL(/meeting=/);
+  await expect(page).not.toHaveURL(/period=/);
   // 提供元の負担を抑えるため、条件を変えるたびの取得は3秒ずつ空けて順に行われる（NFR-019）
-  await expect(page.getByText("直近1年 ・ 144,750 件の発言")).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(page.getByText("144,750 件の発言", { exact: true })).toBeVisible(
+    { timeout: 15_000 },
+  );
 
   requests.length = 0;
   await page.reload();
 
-  await expect(page.getByText("直近1年 ・ 144,750 件の発言")).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "期間" })).toHaveValue(
-    "1year",
-  );
+  await expect(
+    page.getByText("144,750 件の発言", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("combobox", { name: "院" })).toHaveValue(
     "衆議院",
   );
@@ -223,7 +223,7 @@ test("[2502] 絞り込みの条件が URL に入り、再読み込みしても�
   for (const request of requests) {
     expect(request.searchParams.get("nameOfHouse")).toBe("衆議院");
     expect(request.searchParams.get("nameOfMeeting")).toBe("総務委員会");
-    expect(request.searchParams.has("from")).toBe(true);
+    expect(request.searchParams.has("from")).toBe(false);
   }
 });
 
@@ -233,17 +233,64 @@ test("[11707][11708] 絞り込みの欄を開く操作なしで表示し、矢�
   await page.goto("./search?theme=prices");
 
   await expect(page.getByRole("searchbox", { name: "会議名" })).toBeVisible();
-  for (const name of ["期間", "院"]) {
-    const select = page.getByRole("combobox", { name });
-    await expect(select).toHaveCSS("appearance", "none");
-    const selectBox = await select.boundingBox();
-    const iconBox = await select
-      .locator("xpath=../*[name()='svg']")
-      .boundingBox();
-    if (!selectBox || !iconBox) throw new Error("絞り込みが表示されていない");
+  const select = page.getByRole("combobox", { name: "院" });
+  await expect(select).toHaveCSS("appearance", "none");
+  const selectBox = await select.boundingBox();
+  const iconBox = await select
+    .locator("xpath=../*[name()='svg']")
+    .boundingBox();
+  if (!selectBox || !iconBox) throw new Error("絞り込みが表示されていない");
+  expect(
+    selectBox.x + selectBox.width - (iconBox.x + iconBox.width),
+  ).toBeCloseTo(8, 0);
+});
+
+test("[13104] 絞り込みの欄は、見た目の高さが 2.25rem、角丸が radius-sm で、押せる領域が 2.75rem 四方以上ある", async ({
+  page,
+}) => {
+  await page.goto("./search?theme=prices");
+
+  for (const [label, field] of [
+    ["院", page.getByRole("combobox", { name: "院" })],
+    ["会議名", page.getByRole("searchbox", { name: "会議名" })],
+  ] as const) {
+    const box = await field.boundingBox();
+    if (!box) throw new Error("絞り込みが表示されていない");
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    // 見た目の面は、欄を包む要素の ::before に描く。e2e の型の設定に DOM がないため、式を文字列で渡す
+    const surface = await page.evaluate(`(() => {
+      const field = document.querySelector('[aria-label="${label}"]');
+      const style = getComputedStyle(field.parentElement, "::before");
+      return { height: style.height, radius: style.borderTopLeftRadius };
+    })()`);
+    expect(surface).toEqual({ height: "36px", radius: "4px" });
+  }
+});
+
+test("[13105] 絞り込みを一覧の上に置き、「新しい順」と同じ行に並べる", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("./search?theme=prices");
+
+  const filters = await page
+    .getByRole("group", { name: "発言の絞り込み" })
+    .boundingBox();
+  const sort = await page.getByText("新しい順").boundingBox();
+  const list = await page
+    .getByRole("list", { name: "物価・賃金の発言" })
+    .boundingBox();
+  if (!filters || !sort || !list)
+    throw new Error("一覧の上部が表示されていない");
+  expect(filters.y + filters.height).toBeLessThanOrEqual(list.y);
+  if (isMobile) {
+    // 幅が狭いと、並び順は次の行の右に回る
+    expect(sort.y).toBeGreaterThanOrEqual(filters.y + filters.height);
+  } else {
     expect(
-      selectBox.x + selectBox.width - (iconBox.x + iconBox.width),
-    ).toBeCloseTo(8, 0);
+      Math.abs(sort.y + sort.height / 2 - (filters.y + filters.height / 2)),
+    ).toBeLessThan(4);
   }
 });
 

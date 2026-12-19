@@ -9,7 +9,7 @@ import {
   within,
 } from "@testing-library/react";
 import { delay, http, HttpResponse } from "msw";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 
 import { createQueryClient } from "@/lib/queryClient";
 import { toDailySpeeches } from "@/mocks/dailyData";
@@ -121,6 +121,42 @@ it("[2101] 取得に失敗したときは、再読み込みのボタンを表示
   expect(
     await screen.findByRole("button", { name: "再読み込みする" }),
   ).toBeInTheDocument();
+});
+
+it("[13105] 結果があるときは、絞り込みと「新しい順」を同じ行に並べる", async () => {
+  server.use(
+    http.get(DAILY_ENDPOINTS.speeches, () =>
+      HttpResponse.json(toDailySpeeches(twentyRecords)),
+    ),
+  );
+  renderAt("/search?theme=prices");
+
+  await screen.findByRole("list", { name: "物価・賃金の発言" });
+  const filters = screen.getByRole("group", { name: "発言の絞り込み" });
+  const sort = screen.getByText("新しい順");
+  expect(filters.parentElement).toBe(sort.parentElement);
+});
+
+it("[13105] 0件と取得の失敗のときも絞り込みを出し、「新しい順」は出さない", async () => {
+  server.use(
+    http.get(DAILY_ENDPOINTS.speeches, () =>
+      HttpResponse.json({ total: 0, items: [] }),
+    ),
+  );
+  renderAt("/search?theme=prices");
+
+  await screen.findByText("条件に合う発言はありません");
+  expect(screen.getByRole("combobox", { name: "院" })).toBeInTheDocument();
+  expect(screen.queryByText("新しい順")).toBeNull();
+
+  cleanup();
+  server.use(http.get(DAILY_ENDPOINTS.speeches, () => HttpResponse.error()));
+  renderAt("/search?theme=prices");
+
+  await screen.findByRole("button", { name: "再読み込みする" });
+  expect(screen.getByRole("combobox", { name: "院" })).toBeInTheDocument();
+  expect(screen.getByRole("searchbox", { name: "会議名" })).toBeInTheDocument();
+  expect(screen.queryByText("新しい順")).toBeNull();
 });
 
 it("[2101] 知らないテーマは、テーマの検索結果を出さない", async () => {
@@ -352,8 +388,7 @@ it("[2501][11901] 絞り込みの院を選ぶと、その院の発言を API か
   expect(requests.at(-1)?.searchParams.get("any")).toBe("物価");
 });
 
-it("[2502] URL の絞り込みの条件で取得し、絞り込みに条件と期間を表示する", async () => {
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 29) });
+it("[13102][13106] URL の period を無視し、from を付けずに取得して、件数に期間を添えない", async () => {
   const requests: URL[] = [];
   server.use(
     http.get(SPEECH_ENDPOINT, ({ request }) => {
@@ -363,17 +398,14 @@ it("[2502] URL の絞り込みの条件で取得し、絞り込みに条件と�
   );
   renderAt("/search?q=物価&period=3months&house=参議院&meeting=予算委員会");
 
-  expect(
-    await screen.findByText("直近3か月 ・ 3,645 件の発言"),
-  ).toBeInTheDocument();
-  vi.useRealTimers();
-  expect(Object.fromEntries(requests[0]?.searchParams ?? [])).toMatchObject({
+  expect(await screen.findByText("3,645 件の発言")).toBeInTheDocument();
+  const params = Object.fromEntries(requests[0]?.searchParams ?? []);
+  expect(params).toMatchObject({
     any: "物価",
-    from: "2026-07-29",
     nameOfHouse: "参議院",
     nameOfMeeting: "予算委員会",
   });
-  expect(screen.getByRole("combobox", { name: "期間" })).toHaveValue("3months");
+  expect(params).not.toHaveProperty("from");
   expect(screen.getByRole("combobox", { name: "院" })).toHaveValue("参議院");
   expect(screen.getByRole("searchbox", { name: "会議名" })).toHaveValue(
     "予算委員会",

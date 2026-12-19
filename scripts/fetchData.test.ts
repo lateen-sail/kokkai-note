@@ -135,7 +135,7 @@ it("[11902] 単体テストと開発のモックで使う見本が、作った�
   expect(await readJson("meetings.json")).toEqual(dailyMeetings);
 });
 
-it("[11801] 画面と同じ条件で取得し、語の当たった会議にテーマを付ける", async () => {
+it("[11801][13107] 画面と同じ条件で取得し、テーマの発言数は直近3か月で数え、語の当たった会議にテーマを付ける", async () => {
   const { fetch, requests } = createApi((url) => {
     const isOtherWord =
       url.searchParams.has("any") && url.searchParams.get("any") !== "賃金";
