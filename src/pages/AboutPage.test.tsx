@@ -41,6 +41,19 @@ it("[3402] 発言の著作権と、非公式であることを、決めた文言
   );
 });
 
+it("[13205] 開発者のパネルから、GitHub を新しいタブで開く", async () => {
+  renderWithProviders(<AboutPage />);
+
+  const developer = await findSection("開発者");
+  expect(developer).toHaveTextContent(
+    "国会ノートは、lateen-sail が個人で開発しています。",
+  );
+  const link = within(developer).getByRole("link", { name: /GitHub を開く/ });
+  expect(link).toHaveAttribute("href", "https://github.com/lateen-sail");
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link).toHaveAttribute("rel", "noopener noreferrer");
+});
+
 it("[3402] プライバシーポリシーを末尾に表示する", async () => {
   renderWithProviders(<AboutPage />);
 

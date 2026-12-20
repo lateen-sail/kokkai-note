@@ -51,7 +51,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("[3002] 発言を順番どおりに、質問は左、答弁は右、議事進行は中央に並べる", async () => {
+it("[3002][13203] 発言を順番どおりに、質問と議事進行は左、答弁は右に並べ、種類を1回だけ伝える", async () => {
   renderWithProviders(<Conversation speeches={[CHAIR, QUESTION, ANSWER]} />);
 
   const items = await findItems();
@@ -61,13 +61,24 @@ it("[3002] 発言を順番どおりに、質問は左、答弁は右、議事進
     "answer",
   ]);
   expect(items.map((item) => item.dataset.align)).toEqual([
-    "center",
+    "left",
     "left",
     "right",
   ]);
   for (const [index, label] of ["議事進行", "質問", "答弁"].entries()) {
     expect(withinItem(items, index).getByText(label)).toBeInTheDocument();
   }
+});
+
+it("[13203] 議事進行だけに、見えるラベルを発言者名の横に出す", async () => {
+  renderWithProviders(<Conversation speeches={[CHAIR, QUESTION, ANSWER]} />);
+
+  const items = await findItems();
+  const label = withinItem(items, 0).getByText("議事進行");
+  expect(label).not.toHaveClass("sr-only");
+  expect(label.closest("[aria-hidden]")).toBeNull();
+  expect(withinItem(items, 1).getByText("質問")).toHaveClass("sr-only");
+  expect(withinItem(items, 2).getByText("答弁")).toHaveClass("sr-only");
 });
 
 it("[11601] 発言者名、会派、役職を添え、発言者名はリンクにしない", async () => {
@@ -94,27 +105,21 @@ it("[11711] 長い発言も折りたたまず、全文を出す", async () => {
   expect(screen.queryByRole("button", { name: "続きを読む" })).toBeNull();
 });
 
-it.each([
-  { surface: "付箋", speech: CHAIR, id: "pension" },
-  { surface: "答弁", speech: ANSWER, id: "diplomacy" },
-])(
-  "[11712] $surface の面と同じ色のテーマは、見えるよう蛍光ペンの色でマーカーを引く",
-  async ({ speech, id }) => {
-    const theme = THEMES.find((item) => item.id === id);
-    const [word] = theme?.words ?? [];
-    if (theme === undefined || word === undefined)
-      throw new Error("テーマの定義がない");
-    renderWithProviders(
-      <Conversation
-        speeches={[{ ...speech, text: `${speech.text}${word}` }]}
-        theme={theme}
-      />,
-    );
+it("[11712] 答弁の面と同じ色のテーマは、見えるよう蛍光ペンの色でマーカーを引く", async () => {
+  const theme = THEMES.find((item) => item.id === "diplomacy");
+  const [word] = theme?.words ?? [];
+  if (theme === undefined || word === undefined)
+    throw new Error("テーマの定義がない");
+  renderWithProviders(
+    <Conversation
+      speeches={[{ ...ANSWER, text: `${ANSWER.text}${word}` }]}
+      theme={theme}
+    />,
+  );
 
-    const mark = (await screen.findByText(word)).getAttribute("style");
-    expect(mark).toContain("--highlight)");
-  },
-);
+  const mark = (await screen.findByText(word)).getAttribute("style");
+  expect(mark).toContain("--highlight)");
+});
 
 it("[3005] 各発言の原文を、新しいタブで開く", async () => {
   renderWithProviders(<Conversation speeches={[CHAIR, QUESTION, ANSWER]} />);

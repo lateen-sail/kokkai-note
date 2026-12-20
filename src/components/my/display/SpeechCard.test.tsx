@@ -82,13 +82,15 @@ it("[1903][11601][11705] カードは矢印を出さずに会議の画面へ、�
   expect(sourceLink).toHaveAttribute("rel", "noopener noreferrer");
 });
 
-it("[2001] カードの本文は5行で折りたたむ", async () => {
-  renderWithProviders(<SpeechCard speech={speech} kind="question" />);
+it("[13202] 長い発言も折りたたまず、全文の文末に「原文」を続ける", async () => {
+  const text = "長い発言です。".repeat(60);
+  renderWithProviders(
+    <SpeechCard speech={{ ...speech, text: `${text}\n` }} kind="question" />,
+  );
 
   const card = await screen.findByRole("article");
-  const content = card.querySelector("p")?.parentElement;
-  expect(content).toHaveClass("line-clamp-(--lines)");
-  expect(content?.style.getPropertyValue("--lines")).toBe("5");
+  expect(card.querySelector("p")).toHaveTextContent(`${text}\u2060原文`);
+  expect(within(card).queryByRole("button")).toBeNull();
 });
 
 it("[2101] 委員長などの議事進行の発言は「議事進行」と表示する", async () => {

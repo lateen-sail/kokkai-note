@@ -11,7 +11,7 @@ type ThemeChipsProps = {
 export function ThemeChips({ themes, selected, onSelect }: ThemeChipsProps) {
   const chips: { value: ThemeId | "all"; label: string }[] = [
     { value: "all", label: "すべての発言" },
-    ...themes.map(({ id, name }) => ({ value: id, label: `${name} だけ` })),
+    ...themes.map(({ id, name }) => ({ value: id, label: name })),
   ];
   return (
     <div

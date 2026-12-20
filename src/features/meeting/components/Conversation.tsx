@@ -2,7 +2,6 @@ import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Highlight } from "@/components/my/display/Highlight";
 import { SourceLink } from "@/components/my/display/SourceLink";
-import { StickyNote } from "@/components/my/display/StickyNote";
 import { getSpeakerRole, type SpeakerRole } from "@/lib/speakerRole";
 import type { Theme, ThemeId } from "@/lib/themes";
 import type { Speech } from "@/types/kokkai";
@@ -13,12 +12,12 @@ type ConversationProps = {
   theme?: Theme;
 };
 
-type Align = "left" | "right" | "center";
+type Align = "left" | "right";
 
 const ROLES: Record<SpeakerRole, { label: string; align: Align }> = {
   question: { label: "質問", align: "left" },
   answer: { label: "答弁", align: "right" },
-  chair: { label: "議事進行", align: "center" },
+  chair: { label: "議事進行", align: "left" },
 };
 
 // 発言はすべて取得済みだが、100件を超える会議があるため、一度に描く件数を抑える
@@ -28,7 +27,6 @@ const PAGE_SIZE = 50;
 const ALIGN_CLASSES: Record<Align, string> = {
   left: "w-fit max-w-[min(36rem,calc(100%-2rem))]",
   right: "ml-auto w-fit max-w-[min(36rem,calc(100%-2rem))]",
-  center: "",
 };
 
 // 既定の値を毎回作り直さないよう、外に置く
@@ -71,30 +69,13 @@ function SpeechText({ speech, theme, surface }: SpeechTextProps) {
   );
 }
 
-function ChairSpeech({ speech, theme }: SpeechProps) {
-  return (
-    <StickyNote>
-      <div className="px-6 pt-5 pb-1 text-caption">
-        <p>
-          <SpeakerName speech={speech} />
-        </p>
-        {/* 小さい文字の行が長くなりすぎないよう、幅を抑える */}
-        <div className="max-w-[34rem]">
-          <SpeechText speech={speech} theme={theme} surface="pension" />
-        </div>
-        <p className="text-right">
-          <SourceLink href={speech.url} target="speech" />
-        </p>
-      </div>
-    </StickyNote>
-  );
-}
+type BubbleProps = SpeechProps & {
+  isAnswer: boolean;
+  // 発言者名の横に出すラベル
+  kindLabel?: string;
+};
 
-function Bubble({
-  speech,
-  theme,
-  isAnswer,
-}: SpeechProps & { isAnswer: boolean }) {
+function Bubble({ speech, theme, isAnswer, kindLabel }: BubbleProps) {
   return (
     <>
       <div
@@ -112,9 +93,14 @@ function Bubble({
             affiliationClass="text-muted-foreground"
           />
         </p>
+        {kindLabel === undefined ? null : (
+          <span className="shrink-0 rounded-full border border-input px-2 py-0.5 text-caption text-subtle-foreground">
+            {kindLabel}
+          </span>
+        )}
       </div>
       <div
-        className={`rounded-lg border px-5 pt-5 pb-2 text-body-lg shadow-sm ${isAnswer ? "border-transparent bg-secondary" : "border-border bg-background"}`}
+        className={`rounded-lg border px-5 pt-5 pb-2 text-speech shadow-sm ${isAnswer ? "border-transparent bg-secondary" : "border-border bg-background"}`}
       >
         <SpeechText
           speech={speech}
@@ -129,7 +115,7 @@ function Bubble({
   );
 }
 
-// 発言を会話の形で並べる。質問は左、答弁は右、議事進行は幅いっぱいの付箋で出す（FR-005）
+// 発言を会話の形で並べる。質問と議事進行は左、答弁は右に出す（FR-005）
 export function Conversation({ speeches, theme }: ConversationProps) {
   const listRef = useRef<HTMLOListElement>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -147,6 +133,7 @@ export function Conversation({ speeches, theme }: ConversationProps) {
         {speeches.slice(0, visibleCount).map((speech, index) => {
           const role = getSpeakerRole(speech);
           const { label, align } = ROLES[role];
+          const isChair = role === "chair";
           // 絞り込むと質問と答弁の間が抜けるため、続いていないことが分かるようにする
           const previous = speeches[index - 1];
           const skipped =
@@ -165,17 +152,15 @@ export function Conversation({ speeches, theme }: ConversationProps) {
                 data-align={align}
                 className={`group scroll-mt-20 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:scroll-mt-3 ${ALIGN_CLASSES[align]}`}
               >
-                {/* 左右の位置と色だけで区別しないよう、読み上げでも伝える（NFR-015） */}
-                <span className="sr-only">{label}</span>
-                {role === "chair" ? (
-                  <ChairSpeech speech={speech} theme={theme} />
-                ) : (
-                  <Bubble
-                    speech={speech}
-                    theme={theme}
-                    isAnswer={role === "answer"}
-                  />
-                )}
+                {/* 左右の位置と色だけで区別しないよう、読み上げでも伝える（NFR-015）。
+                    議事進行は見えるラベルが読まれるため、重ねない */}
+                {isChair ? null : <span className="sr-only">{label}</span>}
+                <Bubble
+                  speech={speech}
+                  theme={theme}
+                  isAnswer={role === "answer"}
+                  kindLabel={isChair ? label : undefined}
+                />
               </li>
             </Fragment>
           );
