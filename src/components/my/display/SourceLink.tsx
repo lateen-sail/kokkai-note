@@ -10,7 +10,7 @@ const BASE_CLASS =
   "rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 // inline は文の中に置くため、見た目の高さは変えず、::after で押せる領域を広げる（DESIGN.md 6-5）。
-// 下に広げると、本文の高さが増えて折りたたみの判定（Collapsible）が狂うため、上に広げる。
+// 下に広げると、すぐ下の発言者名に重なるため、上に広げる。
 // 発言カードの中では、カード全体のリンクより上に出す
 const LAYOUT_CLASSES = {
   inline:

@@ -355,33 +355,32 @@ test("[11703] 「原文」を本文の文末に続け、折り返しても文末
 }) => {
   const card = await openWithSpeech(page, "短い発言です。");
   await expect(card.getByRole("link", { name: /^原文/ })).toBeVisible();
-  // 「原文」の押せる領域が、折りたたみの判定に響かない
-  await expect(card.getByRole("button", { name: "続きを読む" })).toHaveCount(0);
 
   expect(await page.evaluate<number[]>(FIND_SEPARATED)).toEqual([]);
 });
 
-test("[11704] 5行を超える発言では「続きを読む」の横に「原文」を出し、開くと文末に移す", async ({
+test("[13202] 5行を超える発言も折りたたまず、全文の文末に「原文」を続ける", async ({
   page,
 }) => {
   const card = await openWithSpeech(page, "長い発言です。".repeat(60));
-  const more = card.getByRole("button", { name: "続きを読む" });
-  const source = card.getByRole("link", { name: /^原文/ });
-  await expect(source).toHaveCount(1);
-  const moreBox = await more.boundingBox();
-  const sourceBox = await source.boundingBox();
-  if (!moreBox || !sourceBox) throw new Error("発言が表示されていない");
-  expect(sourceBox.x).toBeGreaterThan(moreBox.x + moreBox.width);
-  expect(sourceBox.y).toBeGreaterThanOrEqual(moreBox.y);
-  expect(sourceBox.y).toBeLessThan(moreBox.y + moreBox.height);
+  const body = card.locator("p").first();
+  await expect(body).toHaveText(/^(長い発言です。){60}\u2060原文$/);
+  await expect(card.getByRole("button", { name: "続きを読む" })).toHaveCount(0);
 
-  await more.click();
-
-  await expect(more).toBeHidden();
-  await expect(source).toHaveCount(1);
-  await expect(card.locator("p").first()).toContainText(
-    /長い発言です。\u2060原文/,
-  );
+  const { lineHeight, height, scrollHeight } = await page.evaluate<{
+    lineHeight: number;
+    height: number;
+    scrollHeight: number;
+  }>(`(() => {
+    const p = document.querySelector("article p");
+    return {
+      lineHeight: parseFloat(getComputedStyle(p).lineHeight),
+      height: p.clientHeight,
+      scrollHeight: p.scrollHeight,
+    };
+  })()`);
+  expect(height).toBeGreaterThan(lineHeight * 5);
+  expect(scrollHeight).toBeLessThanOrEqual(height);
 });
 
 test("[11707] 幅360でも、絞り込みの欄が横にはみ出さない", async ({ page }) => {
