@@ -312,6 +312,8 @@ test("[11705] 発言カードのどこを押しても会議の画面へ移り、
   await expect(page).toHaveURL(/\/meetings\/[^/]+\?theme=prices$/);
 });
 
+const LONG_SPEECH = "長い発言です。".repeat(60);
+
 // 見本の1件目の本文を差し替えて、検索結果を開く
 const openWithSpeech = async (page: Page, speech: string) => {
   const fixture = JSON.parse(
@@ -330,57 +332,80 @@ const openWithSpeech = async (page: Page, speech: string) => {
   return page.getByRole("article");
 };
 
-// 文末がどの位置に来ても離れないよう、1文字ずつ長さを変え、文末の文字と「原文」の行が違う長さを集める。
-// e2e の型の設定に DOM がないため、式を文字列で渡す
-const FIND_SEPARATED = `(() => {
-  const p = document.querySelector("article p");
-  const text = document.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode();
-  const link = p.querySelector("a");
-  const separated = [];
-  for (let length = 1; length <= 60; length += 1) {
-    text.data = "あ".repeat(length) + "す。";
-    const range = document.createRange();
-    range.setStart(text, text.data.length - 1);
-    range.setEnd(text, text.data.length);
-    const end = range.getBoundingClientRect();
-    const start = link.getClientRects()[0];
-    const middle = (start.top + start.bottom) / 2;
-    if (middle < end.top || middle > end.bottom || start.left < end.left) separated.push(length);
-  }
-  return separated;
-})()`;
-
-test("[11703] 「原文」を本文の文末に続け、折り返しても文末の文字から離さない", async ({
-  page,
-}) => {
+test("[13501] 5行以内の発言には「続きを見る」を出さない", async ({ page }) => {
   const card = await openWithSpeech(page, "短い発言です。");
-  await expect(card.getByRole("link", { name: /^原文/ })).toBeVisible();
-
-  expect(await page.evaluate<number[]>(FIND_SEPARATED)).toEqual([]);
+  await expect(card.getByText("短い発言です。")).toBeVisible();
+  await expect(card.getByRole("button", { name: "続きを見る" })).toHaveCount(0);
 });
 
-test("[13202] 5行を超える発言も折りたたまず、全文の文末に「原文」を続ける", async ({
+test("[13501][13503] 5行を超える発言は5行に切り、小さな文字の「続きを見る」を出す", async ({
+  page,
+  isMobile,
+}) => {
+  const card = await openWithSpeech(page, LONG_SPEECH);
+  const more = card.getByRole("button", { name: "続きを見る" });
+  await expect(more).toHaveCSS("font-size", "12px");
+  // 行の高さ 25.2px の5行分
+  const body = await card.locator("p").first().boundingBox();
+  expect(body?.height).toBeCloseTo(126, 0);
+  // 日付の行と同じ色で、ホバーで下線が付く
+  const color = await page.evaluate<string>(
+    `getComputedStyle(document.querySelector("article a[target=_blank]")).color`,
+  );
+  await expect(more).toHaveCSS("color", color);
+  await expect(more).toHaveCSS("text-decoration-line", "none");
+  // タッチの画面にはホバーがない
+  if (isMobile) return;
+  await more.hover();
+  await expect(more).toHaveCSS("text-decoration-line", "underline");
+});
+
+test("[13502] 「続きを見る」を押すと、会議の画面へ移らずに全文を表示し、本文にフォーカスを移す", async ({
   page,
 }) => {
-  const card = await openWithSpeech(page, "長い発言です。".repeat(60));
-  const body = card.locator("p").first();
-  await expect(body).toHaveText(/^(長い発言です。){60}\u2060原文$/);
-  await expect(card.getByRole("button", { name: "続きを読む" })).toHaveCount(0);
+  const card = await openWithSpeech(page, LONG_SPEECH);
+  const url = page.url();
+  const more = card.getByRole("button", { name: "続きを見る" });
+  await more.click();
 
-  const { lineHeight, height, scrollHeight } = await page.evaluate<{
-    lineHeight: number;
-    height: number;
-    scrollHeight: number;
-  }>(`(() => {
-    const p = document.querySelector("article p");
-    return {
-      lineHeight: parseFloat(getComputedStyle(p).lineHeight),
-      height: p.clientHeight,
-      scrollHeight: p.scrollHeight,
-    };
-  })()`);
-  expect(height).toBeGreaterThan(lineHeight * 5);
-  expect(scrollHeight).toBeLessThanOrEqual(height);
+  await expect(more).toHaveCount(0);
+  const body = card.locator("p").first();
+  await expect(body).toBeFocused();
+  await expect(body).toHaveText(LONG_SPEECH);
+  expect((await body.boundingBox())?.height).toBeGreaterThan(126);
+  expect(page.url()).toBe(url);
+});
+
+test("[13504] 日付から会議名までの行を押すと、原文を新しいタブで開く", async ({
+  page,
+  context,
+}) => {
+  const card = await openWithSpeech(page, "短い発言です。");
+  await context.route("https://kokkai.ndl.go.jp/txt/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "原文" }),
+  );
+  await expect(card.getByRole("link", { name: /原文/ })).toHaveCount(1);
+  const popup = page.waitForEvent("popup");
+  await card.locator("time").click();
+
+  expect((await popup).url()).toMatch(/^https:\/\/kokkai\.ndl\.go\.jp\/txt\//);
+  await expect(page).toHaveURL(/\/search/);
+});
+
+test("[13505] 「続きを見る」と原文へのリンクは、押せる領域が 2.75rem 四方以上ある", async ({
+  page,
+}) => {
+  const card = await openWithSpeech(page, LONG_SPEECH);
+  await expect(card.getByRole("button", { name: "続きを見る" })).toBeVisible();
+
+  for (const target of [
+    card.getByRole("button", { name: "続きを見る" }),
+    card.getByRole("link", { name: /原文/ }),
+  ]) {
+    const box = await target.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test("[11707] 幅360でも、絞り込みの欄が横にはみ出さない", async ({ page }) => {

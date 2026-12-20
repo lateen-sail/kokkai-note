@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
+import { SquareArrowUpRightExit } from "lucide-react";
 import type { CSSProperties } from "react";
 
+import { Collapsible } from "@/components/my/display/Collapsible";
 import { Highlight } from "@/components/my/display/Highlight";
-import { SourceLink } from "@/components/my/display/SourceLink";
 import type { SpeakerRole } from "@/lib/speakerRole";
 import type { Theme } from "@/lib/themes";
 import type { Speech } from "@/types/kokkai";
@@ -20,7 +21,10 @@ const KIND_LABELS: Record<SpeakerRole, string> = {
   chair: "議事進行",
 };
 
-// 幅を持たず、前後での改行だけを禁じる文字。文末の文字と原文へのリンクを同じ行に置く
+// 長い発言は最初の5行だけを見せる（FR-020）
+const COLLAPSED_LINES = 5;
+
+// 幅を持たず、前後での改行だけを禁じる文字。会議名の末尾とアイコンを同じ行に置く
 const WORD_JOINER = "\u2060";
 
 // 既定の値を毎回作り直さないよう、外に置く
@@ -59,7 +63,37 @@ function CardThemeTag({ theme }: { theme: Theme }) {
   );
 }
 
-// 検索結果とホームで使う発言のカード。本文は原文のまま全文を出し、原文へのリンクを添える（FR-004）
+// 日付、院、会議名の行を、会議録検索システムの原文へのリンクにする（FR-006）。
+// 押せる領域を 2.75rem 以上にし、広げた分は負の余白で戻して見た目の間隔を保つ（DESIGN.md 6-5）。
+// すぐ上の発言者名に重ならないよう、主に下へ広げ、フォーカスの枠は ::after で文字の周りに描く
+function MeetingSourceLink({ speech }: { speech: Speech }) {
+  const { date, house, meetingName, url } = speech;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${date} ${house} ${meetingName}の原文（新しいタブで開きます）`}
+      className="relative z-10 -mx-1 -mt-2 -mb-4.5 flex w-fit flex-wrap gap-x-3 px-1 pt-2 pb-4.5 text-caption text-subtle-foreground underline-offset-4 after:absolute after:inset-x-0 after:top-2 after:bottom-4 after:rounded-sm hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+    >
+      <time dateTime={date} className="font-en">
+        {date}
+      </time>
+      <span>{house}</span>
+      <span>
+        {meetingName}
+        {/* 会議名をコピーしたときに、見えない文字が混ざらないようにする */}
+        <span className="select-none">{WORD_JOINER}</span>
+        <SquareArrowUpRightExit
+          className="ml-1 inline-block size-3 align-[-0.125em]"
+          aria-hidden="true"
+        />
+      </span>
+    </a>
+  );
+}
+
+// 検索結果とホームで使う発言のカード。本文は原文のまま出す（FR-004）
 export function SpeechCard({
   speech,
   kind,
@@ -81,19 +115,16 @@ export function SpeechCard({
           {KIND_LABELS[kind]}
         </span>
       </div>
-      <p className="mb-4 flex-1 text-speech wrap-break-word whitespace-pre-line">
-        {/* 文末の改行が残ると、原文へのリンクだけが次の行に出るため、取り除く */}
-        <Highlight
-          text={speech.text.trimEnd()}
-          words={highlightWords}
-          theme={theme}
-        />
-        {/* 本文をコピーしたときに、見えない文字が混ざらないようにする */}
-        <span className="select-none">{WORD_JOINER}</span>
-        <span className="ml-2 text-subtle-foreground">
-          <SourceLink href={speech.url} target="speech" layout="inline" />
-        </span>
-      </p>
+      <div className="mb-4 flex-1 text-speech wrap-break-word whitespace-pre-line">
+        <Collapsible lines={COLLAPSED_LINES}>
+          {/* 文末の改行も1行に数えられるため、取り除く */}
+          <Highlight
+            text={speech.text.trimEnd()}
+            words={highlightWords}
+            theme={theme}
+          />
+        </Collapsible>
+      </div>
       <p className="text-label font-bold">
         <span>{speech.speaker}</span>
         {speech.faction ? (
@@ -102,13 +133,7 @@ export function SpeechCard({
           </span>
         ) : null}
       </p>
-      <p className="flex flex-wrap gap-x-3 text-caption text-subtle-foreground">
-        <time dateTime={speech.date} className="font-en">
-          {speech.date}
-        </time>
-        <span>{speech.house}</span>
-        <span>{speech.meetingName}</span>
-      </p>
+      <MeetingSourceLink speech={speech} />
     </article>
   );
 }
