@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  CodeXml,
   Copyright,
   Info,
   Lightbulb,
@@ -47,7 +48,7 @@ function Panel({ title, icon: Icon, children }: PanelProps) {
         <Icon className="size-5 shrink-0" aria-hidden="true" />
         {title}
       </h2>
-      <div className="text-muted-foreground">{children}</div>
+      <div className="text-speech text-muted-foreground">{children}</div>
     </section>
   );
 }
@@ -92,7 +93,7 @@ function PrivacyPolicy() {
       <h2 id={headingId} className="mb-2 text-body-lg font-bold text-primary">
         プライバシーポリシー
       </h2>
-      <div className="grid gap-5 text-muted-foreground">
+      <div className="grid gap-5 text-speech text-muted-foreground">
         <p>
           国会ノートは、名前やメールアドレスなどの入力を求めません。扱う情報は次のとおりです。
         </p>
@@ -173,6 +174,12 @@ export function AboutPage() {
           <p>
             本アプリは個人が開発したもので、国立国会図書館、衆議院、参議院とは関係ありません
           </p>
+        </Panel>
+        <Panel title="開発者" icon={CodeXml}>
+          <p>国会ノートは、lateen-sail が個人で開発しています。</p>
+          <ExternalAnchor href="https://github.com/lateen-sail">
+            GitHub を開く
+          </ExternalAnchor>
         </Panel>
       </div>
       <PrivacyPolicy />
