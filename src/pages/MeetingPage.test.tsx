@@ -170,9 +170,12 @@ it("[3101] テーマのチップを選ぶと、その語を含む発言だけを
   respondWithThemes();
   const router = renderMeeting();
   expect(await findSpeeches()).toHaveLength(10);
-  expect(screen.getAllByRole("button", { name: / だけ$/ })).toHaveLength(2);
+  const chips = within(
+    screen.getByRole("group", { name: "テーマの絞り込み" }),
+  ).getAllByRole("button");
+  expect(chips).toHaveLength(3);
 
-  fireEvent.click(screen.getByRole("button", { name: "物価・賃金 だけ" }));
+  fireEvent.click(screen.getByRole("button", { name: "物価・賃金" }));
 
   await waitFor(async () => {
     expect(await findSpeeches()).toHaveLength(2);
