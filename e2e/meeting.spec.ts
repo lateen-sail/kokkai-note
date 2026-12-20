@@ -43,13 +43,13 @@ test("[11601] 会話の発言者名は、リンクのない文字で表示する
   ).toHaveCount(0);
 });
 
-test("[11711] すべての発言を全文で表示し、「続きを読む」を出さない", async ({
+test("[11711] すべての発言を全文で表示し、「続きを見る」を出さない", async ({
   page,
 }) => {
   await page.goto(MEETING_URL);
   await expect(page.locator("li[data-role]")).toHaveCount(10);
 
-  await expect(page.getByRole("button", { name: "続きを読む" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "続きを見る" })).toHaveCount(0);
   const lastSpeech = meetingSuccess.meetingRecord[0]?.speechRecord.at(-1);
   if (lastSpeech === undefined) throw new Error("見本の発言がない");
   await expect(page.locator("li[data-role]").last()).toContainText(

@@ -102,7 +102,7 @@ it("[11711] 長い発言も折りたたまず、全文を出す", async () => {
   for (const { text } of [CHAIR, QUESTION, ANSWER]) {
     expect(await screen.findByText(text)).toBeInTheDocument();
   }
-  expect(screen.queryByRole("button", { name: "続きを読む" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "続きを見る" })).toBeNull();
 });
 
 it("[11712] 答弁の面と同じ色のテーマは、見えるよう蛍光ペンの色でマーカーを引く", async () => {

@@ -65,7 +65,7 @@ it("[1902] 本文は原文のまま表示し、一致した語にマーカーを
   expect(mark?.closest("p")?.textContent).toContain(speech.text);
 });
 
-it("[1903][11601][11705] カードは矢印を出さずに会議の画面へ、原文のリンクは会議録へ移り、発言者名はリンクにしない", async () => {
+it("[1903][11601][11705][13504] カードは矢印を出さずに会議の画面へ、日付から会議名までの行は会議録へ移り、発言者名はリンクにしない", async () => {
   renderWithProviders(<SpeechCard speech={speech} kind="question" />);
 
   const meetingLink = await screen.findByRole("link", {
@@ -74,23 +74,34 @@ it("[1903][11601][11705] カードは矢印を出さずに会議の画面へ、�
   expect(meetingLink).toHaveAttribute("href", `/meetings/${speech.meetingId}`);
   expect(screen.getByText(speech.speaker)).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: speech.speaker })).toBeNull();
-  const sourceLink = screen.getByRole("link", { name: /^原文/ });
-  expect(sourceLink.closest("p")).toHaveTextContent(/伺います。/);
+  const sourceLink = screen.getByRole("link", {
+    name: "2026-10-08 衆議院 予算委員会の原文（新しいタブで開きます）",
+  });
+  expect(sourceLink).toHaveTextContent("2026-10-08衆議院予算委員会");
+  expect(
+    sourceLink.querySelector(".lucide-square-arrow-up-right-exit"),
+  ).toBeInTheDocument();
+  // 本文の文末には、原文へのリンクを置かない
+  expect(screen.getAllByRole("link")).toHaveLength(2);
   expect(document.querySelector(".lucide-arrow-right")).toBeNull();
   expect(sourceLink).toHaveAttribute("href", speech.url);
   expect(sourceLink).toHaveAttribute("target", "_blank");
   expect(sourceLink).toHaveAttribute("rel", "noopener noreferrer");
 });
 
-it("[13202] 長い発言も折りたたまず、全文の文末に「原文」を続ける", async () => {
-  const text = "長い発言です。".repeat(60);
+it("[13501] 本文は5行で折りたたみ、文末の改行を除く", async () => {
   renderWithProviders(
-    <SpeechCard speech={{ ...speech, text: `${text}\n` }} kind="question" />,
+    <SpeechCard
+      speech={{ ...speech, text: `${speech.text}\n` }}
+      kind="question"
+    />,
   );
 
   const card = await screen.findByRole("article");
-  expect(card.querySelector("p")).toHaveTextContent(`${text}\u2060原文`);
-  expect(within(card).queryByRole("button")).toBeNull();
+  const content = card.querySelector("p");
+  expect(content?.textContent).toBe(speech.text);
+  expect(content).toHaveClass("line-clamp-(--lines)");
+  expect(content?.style.getPropertyValue("--lines")).toBe("5");
 });
 
 it("[2101] 委員長などの議事進行の発言は「議事進行」と表示する", async () => {
