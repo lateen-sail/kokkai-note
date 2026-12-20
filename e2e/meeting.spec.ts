@@ -6,7 +6,7 @@ import { expect, test } from "./support/test";
 const MEETING_URL = "./meetings/122204024X00720261106";
 
 for (const width of [1280, 320]) {
-  test(`[3002] 幅${width}で、議事進行を中央、答弁を右に置き、横にはみ出さない`, async ({
+  test(`[3002][13203] 幅${width}で、議事進行を左、答弁を右に置き、横にはみ出さない`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -26,10 +26,8 @@ for (const width of [1280, 320]) {
     expect(right).toBeLessThanOrEqual(width);
     expect(answerBox.x + answerBox.width).toBeCloseTo(right, 0);
     expect(answerBox.x).toBeGreaterThan(listBox.x + 16);
-    expect(chairBox.x - listBox.x).toBeCloseTo(
-      right - (chairBox.x + chairBox.width),
-      0,
-    );
+    expect(chairBox.x).toBeCloseTo(listBox.x, 0);
+    expect(chairBox.x + chairBox.width).toBeLessThan(right - 16);
   });
 }
 
@@ -59,53 +57,35 @@ test("[11711] すべての発言を全文で表示し、「続きを読む」を
   );
 });
 
-for (const { reducedMotion, isTilted } of [
-  { reducedMotion: "no-preference", isTilted: true },
-  { reducedMotion: "reduce", isTilted: false },
-] as const) {
-  test(`[11712] 動きの設定が ${reducedMotion} のとき、議事進行の付箋を傾け${isTilted ? "る" : "ない"}`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion });
-    await page.goto(MEETING_URL);
-
-    const chair = page.locator('[data-role="chair"]').first();
-    await expect(chair.locator('[data-slot="sticky-note"]')).toHaveCSS(
-      "transform",
-      // skewY(-1deg)
-      isTilted ? /^matrix\(1, -0\.0174/ : "none",
-    );
-  });
-}
-
-test("[11712] 議事進行を会話の幅いっぱいに出し、「原文」を右に寄せる", async ({
+test("[13203] 議事進行を質問と同じカードにし、発言者名の横にラベルを、右下に「原文」を出す", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(MEETING_URL);
-  const list = page.getByRole("list", { name: "発言" });
-  const chair = list.locator('[data-role="chair"]').first();
-  await expect(chair).toBeVisible();
+  const chair = page.locator('[data-role="chair"]').first();
+  const label = chair.getByText("議事進行", { exact: true });
+  await expect(label).toHaveCount(1);
+  await expect(chair.locator('[data-slot="sticky-note"]')).toHaveCount(0);
 
-  const listBox = await list.boundingBox();
   const chairBox = await chair.boundingBox();
+  const labelBox = await label.boundingBox();
+  const nameBox = await chair.locator("p").first().boundingBox();
   const sourceBox = await chair
     .getByRole("link", { name: /^原文/ })
     .boundingBox();
-  if (!listBox || !chairBox || !sourceBox)
+  if (!chairBox || !labelBox || !nameBox || !sourceBox)
     throw new Error("発言が表示されていない");
-  expect(chairBox.width).toBeCloseTo(listBox.width, 0);
-  // 付箋の右の余白は 24px
+  expect(labelBox.x).toBeGreaterThanOrEqual(nameBox.x + nameBox.width);
+  expect(labelBox.y).toBeLessThan(nameBox.y + nameBox.height);
+  // カードの右の余白 20px と枠線 1px
   expect(
     chairBox.x + chairBox.width - (sourceBox.x + sourceBox.width),
-  ).toBeCloseTo(24, 0);
+  ).toBeCloseTo(21, 0);
 });
 
-test("[11712] 幅360で議事進行が長くても、傾いた付箋が画面からはみ出さない", async ({
+test("[13203] 幅360で議事進行が長くても、画面からはみ出さない", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.route("https://kokkai.ndl.go.jp/api/meeting?*", async (route) => {
     const body = JSON.stringify(meetingSuccess).replace(
       "これより会議を開きます。",
@@ -125,12 +105,8 @@ test("[11712] 幅360で議事進行が長くても、傾いた付箋が画面か
   expect(chairBox?.height ?? 0).toBeGreaterThan(2000);
   // 長くても左右にずれず、文字が切れない
   expect(chairBox?.x).toBeCloseTo(16, 0);
-  const note = await page
-    .locator('[data-slot="sticky-note"]')
-    .first()
-    .boundingBox();
-  expect(note?.x).toBeCloseTo(16, 0);
-  expect(note?.width).toBeCloseTo(328, 0);
+  // 右を 32px 空ける
+  expect(chairBox?.width).toBeCloseTo(296, 0);
 
   expect(
     await page.evaluate<number>("document.documentElement.scrollWidth"),
@@ -181,6 +157,8 @@ test("[11714] テーマの切り替えと最初の発言の間に線を出さず
   const list = page.getByRole("list", { name: "発言" });
   await expect(list).toHaveCSS("border-top-width", "0px");
 
+  // 測る間に見出しのフォントが替わると、位置がずれる
+  await page.evaluate("document.fonts.ready.then(() => undefined)");
   const chips = await page
     .getByRole("group", { name: "テーマの絞り込み" })
     .boundingBox();
