@@ -8,6 +8,7 @@ import {
   toThemesByMeeting,
 } from "@/features/meeting/utils/meetingThemes";
 import { fetchRecentMeetingPages } from "@/features/meeting/utils/recentMeetings";
+import { monthsBefore } from "@/lib/japanDate";
 import {
   createKokkaiClient,
   type KokkaiClient,
@@ -16,7 +17,6 @@ import {
 } from "@/lib/kokkaiClient";
 import { createMemoryGateStore } from "@/lib/requestGateStore";
 import { createRequestQueue, type RequestQueue } from "@/lib/requestQueue";
-import { DEFAULT_FILTER, toFilterQuery } from "@/lib/searchParams";
 import { type ThemeId, THEMES } from "@/lib/themes";
 import {
   type DailyData,
@@ -120,12 +120,13 @@ const fetchDailyData = async (
 ): Promise<DailyData> => {
   const counts: Partial<Record<ThemeId, number>> = {};
   const speechesByTheme: Partial<DailyData["speechesByTheme"]> = {};
-  const period = toFilterQuery({ ...DEFAULT_FILTER, period: "3months" }, today);
+  // ホームの付箋の発言数は、直近3か月で数える（FR-001）
+  const from = monthsBefore(today, 3);
   for (const { id, name, keyword } of THEMES) {
     // 件数だけを使うため、発言は最少の1件にする
     const { total } = await client.fetchSpeeches({
       any: keyword,
-      ...period,
+      from,
       maximumRecords: 1,
     });
     counts[id] = total;

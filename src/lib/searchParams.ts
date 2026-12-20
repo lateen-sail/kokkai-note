@@ -1,30 +1,19 @@
-import { monthsBefore } from "@/lib/japanDate";
 import type { KokkaiQuery } from "@/lib/kokkaiClient";
 import type { ThemeId } from "@/lib/themes";
 
 export type SearchQuery =
   { kind: "theme"; theme: ThemeId } | { kind: "keyword"; q: string };
 
-export const PERIODS = ["3months", "1year"] as const;
-
 // 両院（両院協議会、合同審査会）は選択肢に出さず、「すべて」に含める（adr/20261110-include-joint-houses.md）
 export const FILTER_HOUSES = ["衆議院", "参議院"] as const;
 
-// 期間を選ばないと、全期間を探す。選択肢は直近3か月、直近1年
+// 期間では絞り込まず、いつも全期間を探す（adr/20261219-remove-period-filter.md）
 export type SearchFilter = {
-  period: "all" | (typeof PERIODS)[number];
   house: "all" | (typeof FILTER_HOUSES)[number];
   meeting: string;
 };
 
-export const PERIOD_LABELS: Record<SearchFilter["period"], string> = {
-  all: "すべて",
-  "3months": "直近3か月",
-  "1year": "直近1年",
-};
-
 export const DEFAULT_FILTER: SearchFilter = {
-  period: "all",
   house: "all",
   meeting: "",
 };
@@ -33,12 +22,11 @@ export const DEFAULT_FILTER: SearchFilter = {
 export type SearchParams = {
   theme?: ThemeId | undefined;
   q?: string | undefined;
-  period?: (typeof PERIODS)[number] | undefined;
   house?: (typeof FILTER_HOUSES)[number] | undefined;
   meeting?: string | undefined;
 };
 
-type FilterParams = Pick<SearchParams, "period" | "house" | "meeting">;
+type FilterParams = Pick<SearchParams, "house" | "meeting">;
 
 const toText = (value: string | undefined): string | undefined => {
   const text = value?.trim();
@@ -64,7 +52,6 @@ export function toSearchParams(query: SearchQuery): SearchParams {
 
 export function parseSearchFilter(params: SearchParams): SearchFilter {
   return {
-    period: params.period ?? "all",
     house: params.house ?? "all",
     meeting: toText(params.meeting) ?? "",
   };
@@ -73,26 +60,15 @@ export function parseSearchFilter(params: SearchParams): SearchFilter {
 // すべてと空の条件は URL から消す。undefined のキーはルーターが書かない
 export function toFilterParams(filter: SearchFilter): FilterParams {
   return {
-    period: filter.period === "all" ? undefined : filter.period,
     house: filter.house === "all" ? undefined : filter.house,
     meeting: toText(filter.meeting),
   };
 }
 
-const PERIOD_MONTHS: Record<(typeof PERIODS)[number], number> = {
-  "3months": 3,
-  "1year": 12,
-};
-
-// 期間は今日から数えた開始日（from）にし、終わりの日（until）は付けない
 export function toFilterQuery(
   filter: SearchFilter,
-  today: Date,
-): Pick<KokkaiQuery, "from" | "nameOfHouse" | "nameOfMeeting"> {
+): Pick<KokkaiQuery, "nameOfHouse" | "nameOfMeeting"> {
   return {
-    ...(filter.period === "all"
-      ? {}
-      : { from: monthsBefore(today, PERIOD_MONTHS[filter.period]) }),
     ...(filter.house === "all" ? {} : { nameOfHouse: filter.house }),
     ...(filter.meeting === "" ? {} : { nameOfMeeting: filter.meeting }),
   };

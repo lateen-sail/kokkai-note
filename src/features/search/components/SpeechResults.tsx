@@ -114,9 +114,6 @@ function SpeechList({
   }
   return (
     <>
-      <p className="mb-4 text-right text-caption text-subtle-foreground">
-        新しい順
-      </p>
       <ul ref={listRef} aria-label={listLabel} className={LIST_CLASS}>
         {data.items.map((speech) => (
           // フォーカスを移したカードが、モバイルの固定したヘッダーに隠れないよう余白を取る

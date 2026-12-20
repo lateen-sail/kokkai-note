@@ -23,7 +23,7 @@ type FocusState = {
 };
 
 // e2e の型の設定に DOM がないため、式を文字列で渡す。
-// フォーカスの見た目は、要素、::after（カード全体のリンク）、親（入力欄の枠）の
+// フォーカスの見た目は、要素、::after（カード全体のリンク）、親（入力欄の枠）、親の ::before（絞り込みの欄の面）の
 // 輪郭線（outline）か、ring の影（box-shadow）で示す。
 // フォーカスを外したときと比べ、どれかが変われば見えるとみなす
 const READ_FOCUS = `(() => {
@@ -33,6 +33,7 @@ const READ_FOCUS = `(() => {
     getComputedStyle(el),
     getComputedStyle(el, "::after"),
     getComputedStyle(el.parentElement),
+    getComputedStyle(el.parentElement, "::before"),
     getComputedStyle(el.parentElement.parentElement),
   ].map((s) => [s.outlineStyle, s.outlineWidth, s.outlineColor, s.boxShadow].join(" ")).join("|");
   const focused = look();
