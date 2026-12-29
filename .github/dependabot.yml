@@ -13,6 +13,10 @@ updates:
       - dependency-name: "@types/node"
         update-types:
           - version-update:semver-major
+      # v6 は「…」の位置と約物の字間が変わるため、v5 に据え置く
+      - dependency-name: "@fontsource/noto-sans-jp"
+        update-types:
+          - version-update:semver-major
     groups:
       minor-and-patch:
         update-types:
